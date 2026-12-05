@@ -47,6 +47,7 @@ workflow FRAGPIPE_EXPORT {
     //     log.error("Input file " + inputPath.toAbsolutePath() + " is not accessible.");
     // REPRINTTOSAINTINPUT writes the inter/bait/prey.dat inputs (CmdSaintExpress.reprintTsvToSaintInput), or the
     // message (task dir = work dir) to saintexpress-<mode>/skipped_mode.txt; it is also logged here.
+    // A table with no control IP is skipped the same way, as SAINTexpress cannot score it (a deliberate difference).
     //
     ch_saint_on = ch_tool_configs.filter { configs -> shouldRunTool(configs, 'saintexpress') }
     ch_saint_on.subscribe { _configs ->
@@ -81,8 +82,6 @@ workflow FRAGPIPE_EXPORT {
 
     // FragPipe's error for a skipped mode, also in the Nextflow log (skipped_mode.txt is a one-line task output)
     REPRINTTOSAINTINPUT.out.skipped.subscribe { item -> log.error(item[1].text.trim()) }  // item: [meta, skipped]
-    // a mode that SAINTexpress fails: its message, also in the Nextflow log (first line of failed.txt)
-    SAINTEXPRESS.out.failed.subscribe { item -> log.error(item[1].readLines()[0]) }  // item: [meta, failed]
     ch_saint_skipped = REPRINTTOSAINTINPUT.out.skipped
 
     //
@@ -135,8 +134,7 @@ workflow FRAGPIPE_EXPORT {
 
     emit:
     saint_results    = SAINTEXPRESS.out.results_list           // channel: [ val(meta), path(list.txt) ]
-    saint_skipped    = ch_saint_skipped                        // channel: [ val(meta), path(skipped_mode.txt) ] - modes FragPipe skips for a missing reprint table
-    saint_failed     = SAINTEXPRESS.out.failed                  // channel: [ val(meta), path(failed.txt) ] - modes SAINTexpress fails; the run continues
+    saint_skipped    = ch_saint_skipped                        // channel: [ val(meta), path(skipped_mode.txt) ] - modes skipped: a missing reprint table, or no control IP
     fpop_results     = FPOP.out.results_dir                    // channel: [ val(meta), path(results_dir) ]
     fpop_psms        = FPOPCOADAPTR.out.psms                  // channel: [ val(meta), path(psm.tsv) ]
     fpop_diann_report = FPOPCOADAPTR.out.diann_report         // channel: [ val(meta), path(report.tsv) ]

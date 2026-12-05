@@ -68,13 +68,8 @@ output:
   - saint_skipped:
       type: channel
       description: |
-        SAINT modes FragPipe skips for a missing reprint table.
+        SAINT modes skipped: a missing reprint table (FragPipe's error) or a table with no control IP.
         Structure: [ val(meta), path(skipped_mode.txt) ]
-  - saint_failed:
-      type: channel
-      description: |
-        SAINT modes in which SAINTexpress exits non-zero; the run continues.
-        Structure: [ val(meta), path(failed.txt) ]
   - fpop_results:
       type: channel
       description: |

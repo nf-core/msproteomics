@@ -15,6 +15,8 @@ sys.path.insert(0, str(REPO / "modules/local/reprinttosaintinput/resources/usr/b
 import reprint_to_saint_input as rts  # noqa: E402
 
 TABLE = "PROTID\tGENEID\tPROTLEN\tB1_SPC\tC1_SPC\nna\tna\tna\tBAIT\tcontrol\nP1\tG1\t100\t3\t0\nP2\tG2\t200\t0.0\t2\n"
+# CONTROL_1 is a control IP: its bait row says control, so its bait name is the IP name, which starts with CONTROL
+TABLE_CONTROL = "PROTID\tGENEID\tB1_SPC\tCONTROL_1_SPC\nna\tna\tBAIT\tcontrol\nP1\tG1\t3\t1\n"
 
 
 @pytest.fixture
@@ -68,6 +70,41 @@ class TestMissingTable:
 
     def test_present_table_writes_the_three_inputs(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        (tmp_path / "reprint.spc.tsv").write_text(TABLE)
+        (tmp_path / "reprint.spc.tsv").write_text(TABLE_CONTROL)
         assert rts.main(["reprint.spc.tsv", "saintexpress-spc"]) == 0
         assert sorted(p.name for p in (tmp_path / "saintexpress-spc").iterdir()) == ["bait.dat", "inter.dat", "prey.dat"]
+        assert (tmp_path / "saintexpress-spc" / "bait.dat").read_text() == "B1\tBAIT\tT\nCONTROL_1\tCONTROL_1\tC\n"
+
+
+class TestNoControl:
+    """SAINTexpress scores baits against control IPs: with no control IP the mode is skipped, not run.
+
+    Seen on Tower: TMT18-Astral and glyco-N-LFQ have no control IP, and SAINTexpress-int aborted
+    (exit 134 after "L is larger than the number of control IPs."), which failed the run.
+    Mutation check: with the has_control test removed from main(), the first two tests below fail
+    (the .dat files are written and no skipped_mode.txt); restored, they pass.
+    """
+
+    def test_no_control_writes_the_reason_and_exits_zero(self, tmp_path, monkeypatch, capsys):
+        # TABLE: C1's bait row says control, so its bait name is "C1", type T (CmdSaintExpress.java:121-129)
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "reprint.int.tsv").write_text(TABLE.replace("_SPC", "_INT"))
+        assert rts.main(["reprint.int.tsv", "saintexpress-int"]) == 0
+        message = rts.NO_CONTROL_MESSAGE.format(table="reprint.int.tsv")
+        assert (tmp_path / "saintexpress-int" / "skipped_mode.txt").read_text() == message + "\n"
+        assert capsys.readouterr().err == message + "\n"
+
+    def test_no_control_writes_no_saint_inputs(self, tmp_path, monkeypatch):
+        # no .dat file, so REPRINTTOSAINTINPUT emits no saint_input and SAINTEXPRESS does not run
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "reprint.spc.tsv").write_text(TABLE)
+        rts.main(["reprint.spc.tsv", "saintexpress-spc"])
+        assert sorted(p.name for p in (tmp_path / "saintexpress-spc").iterdir()) == ["skipped_mode.txt"]
+
+    def test_message_names_the_reason(self):
+        message = rts.NO_CONTROL_MESSAGE.format(table="reprint.spc.tsv")
+        assert message.startswith("SAINTexpress not run for reprint.spc.tsv: no IP is a control")
+
+    def test_has_control_reads_the_type_field(self):
+        assert rts.has_control(["B1\tBAIT\tT", "C1\tCONTROL_A\tC"])
+        assert not rts.has_control(["B1\tBAIT\tT", "CONTROL_X\tCONTROLLED\tT"])

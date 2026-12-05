@@ -9,7 +9,8 @@
  *
  * Output:
  *   - saint_input (the emit): saintexpress-<mode>/{inter,bait,prey}.dat
- *   - skipped: saintexpress-<mode>/skipped_mode.txt, FragPipe's error for a missing table (the mode is skipped)
+ *   - skipped: saintexpress-<mode>/skipped_mode.txt, the reason the mode is skipped: FragPipe's error for a missing
+ *     table, or a table with no control IP (SAINTexpress scores baits against controls; a deliberate difference)
  *   - versions: Python version
  */
 process REPRINTTOSAINTINPUT {

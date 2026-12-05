@@ -264,12 +264,12 @@ The pipeline runs it after the main analysis, as the Downstream tab's Run button
 IonQuant writes those tables when it runs.
 Otherwise the pipeline runs Philosopher Abacus with `--reprint --razor` to produce them, a deliberate difference from FragPipe, whose own run conditions would not run Abacus; the Abacus outputs then appear only in the pipeline results.
 A mode whose table is missing is skipped with FragPipe's error `Input file <path> is not accessible.`, logged and written to `downstream/saintexpress/saintexpress-<mode>/skipped_mode.txt`.
-SAINTexpress needs control IPs to score well, but FragPipe does not require them, and neither does the pipeline.
+SAINTexpress scores each bait against the control IPs, so it needs at least one control IP.
 A bait is a control when its name starts with `CONTROL` (`CmdSaintExpress.java:117-123`); Philosopher's reprint table labels a group `CONTROL` when its name contains `control` in any case (`lib/aba/pro.go:102-122`).
-With fewer controls than `saintexpress.virtual-controls` (`-L`, 100 by default) SAINTexpress prints `L is larger than the number of control IPs.` and continues.
-With no controls and only one or two IPs it can abort (exit 134, `terminate called after throwing an instance of 'char const*'` or `nlopt::roundoff_limited`): FragPipe 24.0's `SAINTexpress-int` and `SAINTexpress-spc` do this on such input, and FragPipe's Downstream Run fails the same way.
-A failure there does not change FragPipe's results, so the pipeline does the same: the run continues, the mode has no `list.txt`, and `downstream/saintexpress/saintexpress-<mode>/failed.txt` holds the step's message and SAINTexpress's output, which the Nextflow log also reports.
-To get SAINTexpress scores, add control experiments (names starting with `CONTROL`); to not run the step, set `saintexpress.run-saint-express=false`.
+A mode whose table has no control IP is not run, a deliberate difference from FragPipe, which runs SAINTexpress anyway: the reason is logged and written to `downstream/saintexpress/saintexpress-<mode>/skipped_mode.txt`, and the run continues.
+Without a control, FragPipe 24.0's `SAINTexpress-int` aborts (exit 134 after `L is larger than the number of control IPs.`), and so does FragPipe's Downstream Run; FragPipe's stock `glyco-N-LFQ` and `TMT10` workflows set `saintexpress.run-saint-express=true`, so this happened on data that are not affinity purifications.
+With at least one control but fewer than `saintexpress.virtual-controls` (`-L`, 100 by default), SAINTexpress prints `L is larger than the number of control IPs.` and continues.
+To get SAINTexpress scores, add control experiments (names starting with `CONTROL`).
 
 ### QC report (pmultiqc)
 

@@ -68,9 +68,8 @@ nextflow_process {
 
     // No control IP and two IPs (the TMT18 label-check shape: C02, D02 both test baits): FragPipe 24.0's
     // SAINTexpress-int aborts (exit 134, "terminate called after throwing an instance of 'char const*'"),
-    // as in FragPipe's Downstream Run. FragPipe's run results do not depend on that step, so the task
-    // succeeds: failed.txt names the step and keeps SAINTexpress's output, and there is no list.txt
-    test("saintexpress - integration int mode without control IPs writes failed.txt and the run continues") {
+    // as in FragPipe's Downstream Run; the task fails, names the step and keeps SAINTexpress's output
+    test("saintexpress - integration int mode without control IPs fails and names the Downstream step") {
         tag "integration"
 
         when {
@@ -88,13 +87,13 @@ nextflow_process {
         }
 
         then {
-            def failed = file(process.out.failed.get(0).get(1)).text
+            // the task's exit status, output and error are in Nextflow's error report
+            def report = process.errorReport
             assertAll (
-                { assert process.success },
-                { assert failed.readLines()[0].startsWith("SAINTexpress-int, FragPipe's optional Downstream step (TabDownstream.java:114-145), exited 134;") },
-                { assert failed.contains('L is larger than the number of control IPs.') },
-                { assert process.out.results_list.size() == 0 },
-                { assert !new File(process.out.results_dir.get(0).get(1), 'list.txt').exists() }
+                { assert process.failed },
+                { assert report.contains('terminated with an error exit status (134)') },
+                { assert report.contains("SAINTexpress-int, FragPipe's optional Downstream step (TabDownstream.java:114-145), exited 134") },
+                { assert report.contains('L is larger than the number of control IPs.') }
             )
         }
     }

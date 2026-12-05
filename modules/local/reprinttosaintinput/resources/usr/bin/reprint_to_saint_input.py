@@ -8,6 +8,11 @@ and skips the mode (CmdSaintExpress.java:72-79):
     log.error("Input file " + inputPath.toAbsolutePath() + " is not accessible.");
 The same message goes to stderr and to <output dir>/skipped_mode.txt, and the exit status is 0.
 
+A deliberate difference from FragPipe: a table with no control IP (no bait.dat line of type C) is
+skipped the same way, with NO_CONTROL_MESSAGE, and no .dat file is written. SAINTexpress scores each
+bait against the control IPs, so without one it gives no score; SAINTexpress-int aborts on such input
+(exit 134 after "L is larger than the number of control IPs.").
+
 Usage: reprint_to_saint_input.py <reprint.<mode>.tsv> <output dir>
 """
 
@@ -32,7 +37,14 @@ def java_parse_double_is_zero(text: str) -> bool:
     return float(text.strip()) == 0
 
 
-def convert(input_path: Path, out_path: Path) -> None:
+NO_CONTROL_MESSAGE = (
+    "SAINTexpress not run for {table}: no IP is a control (bait name starting with CONTROL, "
+    "CmdSaintExpress.java:121-129). SAINTexpress scores baits against control IPs, so it cannot score this experiment."
+)
+
+
+def saint_input(input_path: Path) -> tuple[list[str], list[str], list[str]]:
+    """inter.dat, bait.dat and prey.dat lines of a REPRINT table, as reprintTsvToSaintInput builds them."""
     inter_dat: list[str] = []
     bait_dat: list[str] = []
     prey_dat: list[str] = []
@@ -63,10 +75,31 @@ def convert(input_path: Path, out_path: Path) -> None:
             e = ls[i + column_offset]
             if not java_parse_double_is_zero(e):
                 inter_dat.append(f"{ip[i]}\t{bait_names[i]}\t{prey}\t{e}")
+    return inter_dat, bait_dat, prey_dat
+
+
+def has_control(bait_dat: list[str]) -> bool:
+    """A bait.dat line of type C (the third field) is a control IP."""
+    return any(line.split("\t")[2] == "C" for line in bait_dat)
+
+
+def write(out_path: Path, inter_dat: list[str], bait_dat: list[str], prey_dat: list[str]) -> None:
     out_path.mkdir(parents=True, exist_ok=True)
     (out_path / "inter.dat").write_text("".join(e + "\n" for e in inter_dat) + "\n", encoding="utf-8")
     (out_path / "bait.dat").write_text("".join(e + "\n" for e in bait_dat), encoding="utf-8")
     (out_path / "prey.dat").write_text("".join(e + "\n" for e in prey_dat), encoding="utf-8")
+
+
+def convert(input_path: Path, out_path: Path) -> None:
+    """reprintTsvToSaintInput: the three files, byte for byte as FragPipe writes them."""
+    write(out_path, *saint_input(input_path))
+
+
+def skip(out_path: Path, message: str) -> int:
+    print(message, file=sys.stderr)
+    out_path.mkdir(parents=True, exist_ok=True)
+    (out_path / "skipped_mode.txt").write_text(message + "\n", encoding="utf-8")
+    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -75,12 +108,11 @@ def main(argv: list[str]) -> int:
         return 2
     input_path, out_path = Path(argv[0]), Path(argv[1])
     if not (input_path.is_file() and os.access(input_path, os.R_OK)):
-        message = f"Input file {input_path.absolute()} is not accessible."
-        print(message, file=sys.stderr)
-        out_path.mkdir(parents=True, exist_ok=True)
-        (out_path / "skipped_mode.txt").write_text(message + "\n", encoding="utf-8")
-        return 0
-    convert(input_path, out_path)
+        return skip(out_path, f"Input file {input_path.absolute()} is not accessible.")
+    inter_dat, bait_dat, prey_dat = saint_input(input_path)
+    if not has_control(bait_dat):
+        return skip(out_path, NO_CONTROL_MESSAGE.format(table=input_path.name))
+    write(out_path, inter_dat, bait_dat, prey_dat)
     return 0
 
 

@@ -70,7 +70,6 @@ nextflow_workflow {
                 // both REPRINT tables present: both modes run, nothing skipped
                 { assert workflow.out.saint_results.collect { item -> new File(item[1].toString()).parentFile.name }.sort() == ['saintexpress-int', 'saintexpress-spc'] },
                 { assert workflow.out.saint_skipped.size() == 0 },
-                { assert workflow.out.saint_failed.size() == 0 },
                 // optional post-run step (FragPipe's Downstream tab): its own output dir and a log line
                 { assert ['spc', 'int'].every { mode -> new File("$outputDir/downstream/saintexpress/saintexpress-${mode}/list.txt").exists() } },
                 { assert new File("${launchDir}/meta/nextflow.log").text.contains("SAINTexpress runs as an optional post-run step: FragPipe's Downstream-tab action, not part of FragPipe's run") },
