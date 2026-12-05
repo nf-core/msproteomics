@@ -15,7 +15,9 @@ process SAINTEXPRESS {
 
     output:
     tuple val(meta), path("saintexpress-${mode}")            , emit: results_dir
-    tuple val(meta), path("saintexpress-${mode}/list.txt")   , emit: results_list
+    tuple val(meta), path("saintexpress-${mode}/list.txt")   , emit: results_list, optional: true
+    // SAINTexpress exited non-zero: its message and output; no list.txt (the run's other results do not use it)
+    tuple val(meta), path("saintexpress-${mode}/failed.txt") , emit: failed      , optional: true
     tuple val("${task.process}"), val('saintexpress'), val(fragpipeToolVersions().saintexpress), emit: versions_saintexpress, topic: versions
     tuple val("${task.process}"), val('fragpipe'), eval("cat .fragpipe_version"), emit: versions_fragpipe, topic: versions
 
@@ -37,11 +39,16 @@ process SAINTEXPRESS {
     printf '%s\\n' "\${saint_cmd[*]}" > saintexpress-${mode}.log
     saint_status=0
     (cd saintexpress-${mode} && "\${saint_cmd[@]}") 2>&1 | tee -a saintexpress-${mode}.log || saint_status=\$?
-    if [ "\$saint_status" -ne 0 ]; then
-        echo "ERROR: SAINTexpress-${mode}, FragPipe's optional Downstream step (TabDownstream.java:114-145), exited \$saint_status; its output is above (saintexpress-${mode}.log). The run's other results do not depend on it." >&2
-        exit "\$saint_status"
-    fi
     mv saintexpress-${mode}.log saintexpress-${mode}/saintexpress.log
+    # FragPipe runs SAINTexpress only from its Downstream tab, after the run and apart from it
+    # (TabDownstream.java:114-145): a failure there leaves the run's results as they are. So a failed
+    # mode records SAINTexpress's message and output in failed.txt, and the run continues.
+    if [ "\$saint_status" -ne 0 ]; then
+        rm -f saintexpress-${mode}/list.txt
+        msg="SAINTexpress-${mode}, FragPipe's optional Downstream step (TabDownstream.java:114-145), exited \$saint_status; its output follows. The run's other results do not depend on it, so the run continues."
+        { printf '%s\\n' "\$msg"; cat saintexpress-${mode}/saintexpress.log; } > saintexpress-${mode}/failed.txt
+        echo "ERROR: \$msg" >&2
+    fi
     """
 
     stub:

@@ -49,14 +49,21 @@ output:
           description: Aggregate information
       - saintexpress-${mode}:
           type: directory
-          description: inter/bait/prey.dat, list.txt and saintexpress.log
+          description: inter/bait/prey.dat, list.txt and saintexpress.log, or failed.txt in place of list.txt
   results_list:
     - - meta:
           type: map
           description: Aggregate information
       - saintexpress-${mode}/list.txt:
           type: file
-          description: SAINTexpress scores
+          description: SAINTexpress scores; absent when SAINTexpress fails
+  failed:
+    - - meta:
+          type: map
+          description: Aggregate information
+      - saintexpress-${mode}/failed.txt:
+          type: file
+          description: When SAINTexpress exits non-zero, the step's message (first line) and SAINTexpress's output; the task and the run continue
   versions_saintexpress:
     - - ${task.process}:
           type: string

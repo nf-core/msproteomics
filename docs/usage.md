@@ -268,7 +268,8 @@ SAINTexpress needs control IPs to score well, but FragPipe does not require them
 A bait is a control when its name starts with `CONTROL` (`CmdSaintExpress.java:117-123`); Philosopher's reprint table labels a group `CONTROL` when its name contains `control` in any case (`lib/aba/pro.go:102-122`).
 With fewer controls than `saintexpress.virtual-controls` (`-L`, 100 by default) SAINTexpress prints `L is larger than the number of control IPs.` and continues.
 With no controls and only one or two IPs it can abort (exit 134, `terminate called after throwing an instance of 'char const*'` or `nlopt::roundoff_limited`): FragPipe 24.0's `SAINTexpress-int` and `SAINTexpress-spc` do this on such input, and FragPipe's Downstream Run fails the same way.
-The task then fails with SAINTexpress's output and names the step; add control experiments (names starting with `CONTROL`) or set `saintexpress.run-saint-express=false`.
+A failure there does not change FragPipe's results, so the pipeline does the same: the run continues, the mode has no `list.txt`, and `downstream/saintexpress/saintexpress-<mode>/failed.txt` holds the step's message and SAINTexpress's output, which the Nextflow log also reports.
+To get SAINTexpress scores, add control experiments (names starting with `CONTROL`); to not run the step, set `saintexpress.run-saint-express=false`.
 
 ### QC report (pmultiqc)
 
