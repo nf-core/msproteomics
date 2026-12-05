@@ -268,6 +268,7 @@ SAINTexpress scores each bait against the control IPs, so it needs at least one 
 A bait is a control when its name starts with `CONTROL` (`CmdSaintExpress.java:117-123`); Philosopher's reprint table labels a group `CONTROL` when its name contains `control` in any case (`lib/aba/pro.go:102-122`).
 A mode whose table has no control IP is not run, a deliberate difference from FragPipe, which runs SAINTexpress anyway: the reason is logged and written to `downstream/saintexpress/saintexpress-<mode>/skipped_mode.txt`, and the run continues.
 Without a control, FragPipe 24.0's `SAINTexpress-int` aborts (exit 134 after `L is larger than the number of control IPs.`), and so does FragPipe's Downstream Run; FragPipe's stock `glyco-N-LFQ` and `TMT10` workflows set `saintexpress.run-saint-express=true`, so this happened on data that are not affinity purifications.
+The gate applies to both modes: on the same data `SAINTexpress-spc` does not abort, but it has no control IP to score against, so it is not run either.
 With at least one control but fewer than `saintexpress.virtual-controls` (`-L`, 100 by default), SAINTexpress prints `L is larger than the number of control IPs.` and continues.
 To get SAINTexpress scores, add control experiments (names starting with `CONTROL`).
 
