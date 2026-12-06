@@ -1341,6 +1341,29 @@ nextflow_function {
         }
     }
 
+    // CmdPercolator.java:185-201: FragPipe walks the directory of <stem>_sub.mzML for <stem>_percolator.weights.
+    // A weights file moves with the _sub.mzML of a named group; beside the blank group's file it stays in raw_files/.
+    // Mutation: the weights moves removed from headlessLayout; this test failed (moves held only the LC-MS move);
+    // the revert made it pass again.
+    test("headlessLayout - second-pass weights follow their _sub.mzML into the group directory") {
+        function "headlessLayout"
+        when {
+            function {
+                """
+                input[0] = [['p1_sub.mzML', 'plex1', null, 'DDA', 'plex1'], ['p2_sub.mzML', '', null, 'DDA', '']]
+                input[1] = [['plex1', '126', 'S1'], ['', '126', '_126']]
+                input[2] = ['p1_percolator.weights', 'p2_percolator.weights']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.moves == [['raw_files/p1_sub.mzML', 'raw_files/plex1/p1_sub.mzML'], ['raw_files/p1_percolator.weights', 'raw_files/plex1/p1_percolator.weights']] }
+            )
+        }
+    }
+
     test("headlessLayout - label-free files stay in raw_files") {
         function "headlessLayout"
         when {

@@ -92,6 +92,93 @@ nextflow_workflow {
         }
     }
 
+    // Second pass of Write sub mzML: FragPipe finds the first-pass weights by a walk of the directory of the
+    // _sub.mzML input (CmdPercolator.java:185-201). On a FragPipe installation that directory holds
+    // <group>/<stem>_percolator.weights; FragPipe headless gets only raw_files/, so the weights that
+    // subMzmlWeights found (meta.sub_mzml_weights) must be staged there, or Percolator trains again.
+    // Mutation: FRAGPIPEHEADLESS given [] in place of ch_weights; this test failed (no staged weights);
+    // the revert made it pass again.
+    test("fragpipe_headless_wf - stub second-pass weights staged beside the _sub.mzML") {
+        tag "stub"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                file("\${workDir}/pass1/grp").mkdirs()
+                def mzml_file = file("\${workDir}/pass1/sample_sub.mzML")
+                mzml_file.text = "mock"
+                def weights_file = file("\${workDir}/pass1/grp/sample_percolator.weights")
+                weights_file.text = "first-pass weights"
+                def fasta_file = file("\${workDir}/test.fasta")
+                fasta_file.text = ">sp|P00001|TEST\\nMKTEST"
+                def workflow_file = file("\${workDir}/test.workflow")
+                workflow_file.text = "mock"
+
+                input[0] = channel.of([ [ id: 'sample_sub', data_type: 'DDA', sub_mzml_weights: [weights_file] ], mzml_file ])
+                input[1] = channel.empty()                                  // no "Add decoys" update
+                input[2] = channel.of([ [ id: 'database' ], fasta_file ])  // searched as given
+                input[3] = channel.value(workflow_file)
+                input[4] = channel.value([['sample_sub.mzML', 'experiment1', 1, 'DDA', 'experiment1_1']])
+                input[5] = channel.value([])  // no TMT annotation (LFQ mode)
+                """
+            }
+        }
+
+        then {
+            // the FRAGPIPEHEADLESS task's raw_files/: <workDir>/<2 hex>/<30 hex>/raw_files/
+            def staged = java.nio.file.Files.walk(java.nio.file.Paths.get(workDir.toString()))
+                .filter { p -> p.toString() ==~ /.*\/[0-9a-f]{2}\/[0-9a-f]{30}\/raw_files\/.*/ }
+                .iterator()
+                .collect { p -> p.toString().replaceFirst(/^.*\/raw_files\//, 'raw_files/') }
+                .sort()
+            assertAll(
+                { assert workflow.success },
+                { assert staged == ['raw_files/sample_percolator.weights', 'raw_files/sample_sub.mzML'] : staged }
+            )
+        }
+    }
+
+    // FragPipe stops a run for more than one weights file of a _sub.mzML (CmdPercolator.java:192-205);
+    // percolatorInitWeights keeps that error in headless mode
+    test("fragpipe_headless_wf - stub two weights files of one _sub.mzML stop the run") {
+        tag "stub"
+        options "-stub"
+
+        when {
+            workflow {
+                """
+                file("\${workDir}/pass1/a").mkdirs()
+                file("\${workDir}/pass1/b").mkdirs()
+                def mzml_file = file("\${workDir}/pass1/sample_sub.mzML")
+                mzml_file.text = "mock"
+                def w1 = file("\${workDir}/pass1/a/sample_percolator.weights")
+                w1.text = "a"
+                def w2 = file("\${workDir}/pass1/b/sample_percolator.weights")
+                w2.text = "b"
+                def fasta_file = file("\${workDir}/test.fasta")
+                fasta_file.text = ">sp|P00001|TEST\\nMKTEST"
+                def workflow_file = file("\${workDir}/test.workflow")
+                workflow_file.text = "mock"
+
+                input[0] = channel.of([ [ id: 'sample_sub', data_type: 'DDA', sub_mzml_weights: [w1, w2] ], mzml_file ])
+                input[1] = channel.empty()
+                input[2] = channel.of([ [ id: 'database' ], fasta_file ])
+                input[3] = channel.value(workflow_file)
+                input[4] = channel.value([['sample_sub.mzML', 'experiment1', 1, 'DDA', 'experiment1_1']])
+                input[5] = channel.value([])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).any { l -> l.contains('Found more than one weights file') } }
+            )
+        }
+    }
+
     test("fragpipe_headless_wf - integration - Erwinia LFQ test data") {
         tag "integration"
         tag "fragpipe_headless_wf"

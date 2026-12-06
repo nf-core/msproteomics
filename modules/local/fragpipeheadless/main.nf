@@ -14,6 +14,7 @@
  *   - manifest_content:     Manifest lines file (filename\texperiment\tbioreplicate\tdata_type)
  *   - annotation_content:   TMT annotation file (group\tchannel\tsample_name), empty for LFQ
  *   - file_experiment_map:  LC-MS file name to FragPipe group file (filename\tgroup)
+ *   - weights:              <stem>_percolator.weights of each second-pass <stem>_sub.mzML ([] for none)
  *
  * Output:
  *   - all_results:       All FragPipe output files
@@ -39,6 +40,9 @@ process FRAGPIPEHEADLESS {
     val workflow_text    // the .workflow text FragPipe runs (headlessWorkflowText sets the database path)
     val manifest_rows    // [file name, experiment, bioreplicate, data type, FragPipe group] per LC-MS file
     val annotation_rows  // [group, channel, sample name] per TMT channel, [] for label-free
+    // second pass of Write sub mzML: FragPipe walks the directory of each <stem>_sub.mzML for its
+    // <stem>_percolator.weights (CmdPercolator.java:185-201), so the weights are staged with the LC-MS files
+    path weights, stageAs: "raw_files/*"
 
     output:
     path "results/**",                   emit: all_results
@@ -67,7 +71,7 @@ process FRAGPIPEHEADLESS {
     def args = task.ext.args ?: ''
     def tools = fragpipeTools(task)
     checkHeadlessRows(raw_files, manifest_rows, annotation_rows)
-    def layout = headlessLayout(manifest_rows, annotation_rows)
+    def layout = headlessLayout(manifest_rows, annotation_rows, (weights instanceof List ? weights : [weights]).collect { w -> w.toString().tokenize('/').last() })
     """
     export JAVA_OPTS="-Xmx${mem_gb}G"
     mkdir -p results
@@ -105,7 +109,7 @@ ${headlessStagingLines(raw_files, layout)}
 
     stub:
     checkHeadlessRows(raw_files, manifest_rows, annotation_rows)
-    def layout = headlessLayout(manifest_rows, annotation_rows)
+    def layout = headlessLayout(manifest_rows, annotation_rows, (weights instanceof List ? weights : [weights]).collect { w -> w.toString().tokenize('/').last() })
     """
 ${headlessStagingLines(raw_files, layout)}
     mkdir -p results/sample1
