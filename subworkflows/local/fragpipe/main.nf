@@ -66,6 +66,8 @@ workflow FRAGPIPE {
     ch_annotation      // channel: path(annotation_file) - value channel, [] when not used
     ch_manifest        // channel: path(fragpipe-files.fp-manifest) - value channel (fragpipeManifestEntries)
     ch_taxon_files     // channel: value [ path(names.dmp) or [], path(nodes.dmp) or [] ] - Metaproteomics taxonomy dumps; [] = FragPipe's tools/metaproteomics/{names,nodes}.dmp (CmdMetaproteomics.java:39-42)
+    msfragger_search   // val(string): 'per_file' or 'joint' (--msfragger_search, see FRAGPIPE_SEARCH)
+    ch_lcms_order      // channel: val([[meta, path(spectra)], ...]) - value channel, the LC-MS files in manifest order
 
     main:
 
@@ -181,7 +183,9 @@ workflow FRAGPIPE {
         ch_fragger_params,
         ch_msbooster_fragger_params,
         ch_msbooster_params,
-        ch_tool_configs.map { configs -> getMsfraggerNumSlices(configs) }
+        ch_tool_configs.map { configs -> getMsfraggerNumSlices(configs) },
+        msfragger_search,
+        ch_lcms_order
     )
     ch_search_pepxml       = FRAGPIPE_SEARCH.out.pepxml
     ch_search_pin          = FRAGPIPE_SEARCH.out.pin

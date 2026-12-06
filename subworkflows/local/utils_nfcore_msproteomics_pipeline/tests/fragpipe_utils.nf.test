@@ -1286,6 +1286,143 @@ nextflow_function {
         }
     }
 
+    // Joint search (CmdMsfragger.java:539-631): one command per data-type key in TreeMap order (DDA, DDA+, DIA with
+    // DIA-Lib, GPF-DIA), its files in FragPipe's LC-MS order: groups as sorted Strings (FPOP-coADAPTr-quant A1 log:
+    // Control_B01's file before FPOP_A01's, against the manifest), manifest order within a group (ccRCC-DIA-SpecLib A1
+    // log, one group "": NAT_1, T_1, NAT_2, ... as the manifest lists them).
+    // Mutation: msfraggerJointSearches grouped the input items unsorted (their data-type key only, no
+    // msfraggerRunOrder); this test failed; the revert made it pass.
+    test("msfraggerJointSearches - one command per data type, files in FragPipe's order") {
+        function "msfraggerJointSearches"
+        when {
+            function {
+                """
+                def dda = file('/p/fragger_dda.params')
+                def dia = file('/p/fragger_dia.params')
+                def plus = file('/p/fragger_dda_plus.params')
+                def m = { id, group, data_type -> [id: id, group: group, data_type: data_type] }
+                input[0] = [
+                    [m('lib', 'B', 'DIA-Lib'), file('/r/lib.mzML'), dia, 'dia text'],
+                    [m('dia', 'A', 'DIA'), file('/r/dia.mzML'), dia, 'dia text'],
+                    [m('z2', 'FPOP_A01', 'DDA'), file('/r/z2.mzML'), dda, 'dda text'],
+                    [m('a1', 'FPOP_A01', 'DDA'), file('/r/a1.mzML'), dda, 'dda text'],
+                    [m('c1', 'Control_B01', 'DDA'), file('/r/c1.mzML'), dda, 'dda text'],
+                    [m('p1', 'A', 'DDA+'), file('/r/p1.mzML'), plus, 'plus text']
+                ]
+                // manifest order: z2 before a1 in their group; FPOP_A01 before Control_B01; lib (B) before dia (A)
+                input[1] = [['z2', 'FPOP_A01'], ['a1', 'FPOP_A01'], ['lib', 'B'], ['c1', 'Control_B01'], ['dia', 'A'], ['p1', 'A']]
+                    .collect { id, group -> [[id: id, group: group], file("/r/\${id}.mzML")] }
+                """
+            }
+        }
+        then {
+            // function.result holds each path as its String
+            def result = function.result
+            def name = { p -> p.toString().tokenize('/').last() }
+            assertAll(
+                { assert function.success },
+                { assert result.collect { search -> search[0].id } == ['fragger_dda', 'fragger_dda_plus', 'fragger_dia'] },
+                { assert result.collect { search -> search[1].collect { f -> name(f) } } == [['c1.mzML', 'z2.mzML', 'a1.mzML'], ['p1.mzML'], ['dia.mzML', 'lib.mzML']] },
+                { assert result[0][0].joint_files.collect { entry -> [entry[0].id, entry[1]] } == [['c1', 'c1.mzML'], ['z2', 'z2.mzML'], ['a1', 'a1.mzML']] },
+                { assert result.collect { search -> [name(search[2]), search[3]] } == [['fragger_dda.params', 'dda text'], ['fragger_dda_plus.params', 'plus text'], ['fragger_dia.params', 'dia text']] }
+            )
+        }
+    }
+
+    // --no-ptm-score-in-pin goes on a command when any of its files has a _sub.mzML with weights (CmdMsfragger.java:586-629)
+    // Mutation: no_ptm_score_in_pin taken from the first file of the command only; this test failed; the revert
+    // made it pass.
+    test("msfraggerJointSearches - a command adds --no-ptm-score-in-pin when any of its files asks for it") {
+        function "msfraggerJointSearches"
+        when {
+            function {
+                """
+                def dda = file('/p/fragger.params')
+                input[0] = [
+                    [[id: 'a', group: 'g', data_type: 'DDA'], file('/r/a.mzML'), dda, 't'],
+                    [[id: 'b_sub', group: 'g', data_type: 'DDA', no_ptm_score_in_pin: true], file('/r/b_sub.mzML'), dda, 't']
+                ]
+                input[1] = [[[id: 'a', group: 'g'], file('/r/a.mzML')], [[id: 'b_sub', group: 'g'], file('/r/b_sub.mzML')]]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { search -> search[0].no_ptm_score_in_pin } == [true] }
+            )
+        }
+    }
+
+    // A joint task's outputs go back to their files as a per-file task emits them: one path bare, more as a list
+    // (ranked pepXMLs), no item for a file with none; s_1 does not take s_10's outputs (CmdMsfragger.java:103-126)
+    // Mutation: an output given to every stem it starts with (no suffix check); this test failed ("MSFragger output
+    // s_10_rank1.pepXML of fragger_dia names 2 of its LC-MS files"); the revert made it pass.
+    test("msfraggerSearchOutputs - joint outputs go back to the file whose stem names them") {
+        function "msfraggerSearchOutputs"
+        when {
+            function {
+                """
+                def meta = [id: 'fragger_dia', joint_files: [[[id: 's_1'], 's_1.mzML'], [[id: 's_10'], 's_10.d'], [[id: 's_2'], 's_2.mzML']]]
+                input[0] = meta
+                input[1] = ['s_1_rank1.pepXML', 's_1_rank2.pepXML', 's_10_rank1.pepXML', 's_10_uncalibrated.mzML'].collect { name -> file("/w/\${name}") }
+                """
+            }
+        }
+        then {
+            def result = function.result
+            def name = { p -> p.toString().tokenize('/').last() }
+            assertAll(
+                { assert function.success },
+                { assert result.collect { item -> item[0].id } == ['s_1', 's_10'] },
+                { assert result[0][1].collect { f -> name(f) } == ['s_1_rank1.pepXML', 's_1_rank2.pepXML'] },
+                { assert result[1][1].collect { f -> name(f) } == ['s_10_rank1.pepXML', 's_10_uncalibrated.mzML'] }
+            )
+        }
+    }
+
+    // Mutation: the owner check replaced by a skip of an output that no file names; this test failed; the revert
+    // made it pass.
+    test("msfraggerSearchOutputs - an output that no searched file names stops") {
+        function "msfraggerSearchOutputs"
+        when {
+            function {
+                """
+                input[0] = [id: 'fragger', joint_files: [[[id: 'a'], 'a.mzML'], [[id: 'b'], 'b.mzML']]]
+                input[1] = [file('/w/a.pepXML'), file('/w/c.pepXML')]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('MSFragger output c.pepXML of fragger names 0 of its LC-MS files') } }
+            )
+        }
+    }
+
+    // A per-file task's outputs pass as they are, so the per_file mode is the search it was
+    // Mutation: the per-file branch wrapped a single path in a list; this test failed; the revert made it pass.
+    test("msfraggerSearchOutputs - a per-file task's outputs pass unchanged") {
+        function "msfraggerSearchOutputs"
+        when {
+            function {
+                """
+                input[0] = [id: 'a', data_type: 'DDA']
+                input[1] = file('/w/a.pepXML')
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.size() == 1 },
+                { assert function.result[0][0] == [id: 'a', data_type: 'DDA'] },
+                { assert function.result[0][1] instanceof String && function.result[0][1].endsWith('/a.pepXML') }
+            )
+        }
+    }
+
     test("fpopCoadaptrSource - IonQuant psm.tsv files are the final ones in label-free runs") {
         function "fpopCoadaptrSource"
         when {

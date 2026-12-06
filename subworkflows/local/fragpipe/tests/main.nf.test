@@ -51,6 +51,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -124,6 +126,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -173,6 +177,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])        // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -253,6 +259,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value(annotation_file)  // ch_annotation
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -323,6 +331,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -379,6 +389,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])        // ch_annotation (not used)
                 input[5] = channel.value(manifest)  // ch_manifest
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -428,6 +440,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])        // ch_annotation (not used)
                 input[5] = channel.value(manifest)  // ch_manifest
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -464,6 +478,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -513,6 +529,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
 
                 """
             }
@@ -562,6 +580,8 @@ database.decoy-tag = rev_
                 manifest.text = "\${mzml_file}\\tcancer\\t\\tDDA"
                 input[5] = channel.value(manifest)  // ch_manifest
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -619,6 +639,8 @@ database.decoy-tag = rev_
                 manifest.text = "\${mzml_file}\\tcancer\\t\\tDDA"
                 input[5] = channel.value(manifest)  // ch_manifest
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -669,6 +691,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -709,6 +733,8 @@ database.decoy-tag = rev_
                 input[4] = channel.value([])  // ch_annotation (not used)
                 input[5] = []               // ch_manifest (not used)
                 input[6] = channel.value([[], []])  // ch_taxon_files: FragPipe's tools/metaproteomics dumps
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }

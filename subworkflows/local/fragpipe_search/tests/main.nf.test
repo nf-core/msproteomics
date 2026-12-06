@@ -39,6 +39,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)  // ch_msbooster_params (workflow-derived keys)
                 input[6] = channel.value(1)          // ch_num_slices (standard, no split)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -89,6 +91,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)  // ch_msbooster_params (workflow-derived keys)
                 input[6] = channel.value(1)          // ch_num_slices (standard, no split)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -140,6 +144,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nspectraPredFile = {SPECTRAL_LIBRARY}\\nRTPredFile = {SPECTRAL_LIBRARY}\\nIMPredFile = {SPECTRAL_LIBRARY}\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -187,6 +193,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)  // ch_msbooster_params (workflow-derived keys)
                 input[6] = channel.value(1)          // ch_num_slices (standard, no split)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -237,6 +245,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)  // ch_msbooster_params (workflow-derived keys)
                 input[6] = channel.value(1)          // ch_num_slices (standard, no split)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -296,6 +306,8 @@ nextflow_workflow {
                 msbooster_params.text = "useIM = true\\nfindBestImModel = false\\nnumThreads = 4\\n"
                 input[5] = channel.value(msbooster_params)  // ch_msbooster_params (workflow-derived keys)
                 input[6] = channel.value(2)          // ch_num_slices (split database search)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -347,6 +359,8 @@ nextflow_workflow {
                 input[4] = channel.value(sets[0][1])
                 input[5] = channel.empty()  // ch_msbooster_params (MSBooster off)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -390,6 +404,8 @@ nextflow_workflow {
                 input[4] = channel.value(fragger_params)
                 input[5] = channel.value(msbooster_params)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -433,6 +449,8 @@ nextflow_workflow {
                 input[4] = channel.value(fragger_params)
                 input[5] = channel.value(msbooster_params)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -470,6 +488,8 @@ nextflow_workflow {
                 input[4] = channel.value(fragger_params)
                 input[5] = channel.empty()  // ch_msbooster_params (MSBooster off)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -510,6 +530,8 @@ nextflow_workflow {
                 input[4] = channel.value(params_file)
                 input[5] = channel.empty()  // ch_msbooster_params (MSBooster off)
                 input[6] = channel.value(1)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -558,6 +580,8 @@ nextflow_workflow {
                 input[4] = channel.value(dda)
                 input[5] = channel.empty()  // ch_msbooster_params (MSBooster off)
                 input[6] = channel.value(2)
+                input[7] = 'per_file'                  // msfragger_search
+                input[8] = channel.value([])        // ch_lcms_order (read in joint mode only)
                 """
             }
         }
@@ -572,6 +596,115 @@ nextflow_workflow {
                 { assert count(':MSFRAGGER (') == 6 : tasks },
                 { assert count('MERGESPLITSEARCH') == 3 : tasks },
                 { assert snapshot(pepxmls).match() }
+            )
+        }
+    }
+
+    // --msfragger_search joint: one MSFRAGGER task per params set with all its files, in FragPipe's order (groups as
+    // sorted Strings, manifest order within a group, CmdMsfragger.java:539-631; FragpipeRun.java:1274-1281), and its
+    // outputs back on each file, so every later step gets what the per-file search gives it.
+    // Mutation: ch_standard_searches always took the per-file branch; this test failed; the revert made it pass.
+    test("fragpipe_search - stub joint search runs one MSFragger task per params set with all its files") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            workflow {
+                """
+                def fasta_file = file("\${workDir}/test.fasta")
+                fasta_file.text = ">PROT1\\nPEPTIDEK"
+                def sets = [['DDA', 'fragger_dda.params', 0, 1], ['DIA', 'fragger_dia.params', 1, 2]].collect { type, name, dt, topn ->
+                    def f = file("\${workDir}/\${name}")
+                    f.text = "database_name = test.fasta\\ndata_type = \${dt}\\ncalibrate_mass = 2\\nwrite_calibrated_mzml = 0\\noutput_format = tsv_pepXML_pin\\noutput_report_topN = \${topn}"
+                    [type, f]
+                }
+                // manifest order b1, a2, a1, d1: FragPipe searches group a before b, a2 before a1 (manifest order in a group)
+                def files = [['b1', 'b', 'DDA'], ['a2', 'a', 'DDA'], ['a1', 'a', 'DDA'], ['d1', 'a', 'DIA']].collect { id, group, data_type ->
+                    def f = file("\${workDir}/\${id}.mzML")
+                    f.text = "<?xml version='1.0'?><mzML></mzML>"
+                    [[id: id, group: group, data_type: data_type], f]
+                }
+                def tool_configs = [
+                    msfragger: [run: true, args: '', calibrate_mass: [DDA: '2', DIA: '2']],
+                    msbooster: [run: false, args: ''],
+                    crystalc:  [run: false, args: '']
+                ]
+                input[0] = channel.fromList(files)
+                input[1] = channel.value(fasta_file)
+                input[2] = channel.value(groovy.json.JsonOutput.toJson(tool_configs))
+                input[3] = channel.value(sets)
+                input[4] = channel.value(sets[0][1])
+                def msbooster_params = file("\${workDir}/msbooster_params.txt")
+                msbooster_params.text = "numThreads = 4\\n"
+                input[5] = channel.value(msbooster_params)
+                input[6] = channel.value(1)          // ch_num_slices (standard, no split)
+                input[7] = 'joint'                   // msfragger_search
+                input[8] = channel.value(files)      // ch_lcms_order: manifest order
+                """
+            }
+        }
+
+        then {
+            def fragger_tasks = workflow.trace.tasks().findAll { t -> t.name.contains(':MSFRAGGER (') }.collect { t -> t.name.replaceAll(/.*\(|\)/, '') }.sort()
+            // the stub touches the outputs of the task's LC-MS files in their staged order
+            def scripts = []
+            new File("${launchDir}/work").eachFileRecurse { f -> if (f.name == '.command.sh') scripts << f.text }
+            def dda_script = scripts.find { sh -> sh.contains("'fragger_dda/a2.pepXML'") } ?: ''
+            def order = ['a2', 'a1', 'b1'].collect { id -> dda_script.indexOf("'fragger_dda/${id}.pepXML'") }
+            assertAll(
+                { assert workflow.success },
+                { assert fragger_tasks == ['fragger_dda', 'fragger_dia'] },
+                { assert order.every { i -> i >= 0 } && order == order.sort(false) : "DDA command order ${order}" },
+                { assert workflow.out.pepxml.collect { meta, f -> [meta.id, [f].flatten().collect { p -> file(p).name }] }.sort { item -> item[0] } ==
+                    [['a1', ['a1.pepXML']], ['a2', ['a2.pepXML']], ['b1', ['b1.pepXML']], ['d1', ['d1_rank1.pepXML', 'd1_rank2.pepXML']]] },
+                { assert workflow.out.pin.collect { meta, f -> [meta.id, file(f).name] }.sort { item -> item[0] } ==
+                    [['a1', 'a1.pin'], ['a2', 'a2.pin'], ['b1', 'b1.pin'], ['d1', 'd1.pin']] },
+                { assert workflow.out.msfragger_logs.collect { meta, _f -> meta.id }.sort() == ['a2', 'd1'] }
+            )
+        }
+    }
+
+    // FragPipe's split database calibrates all files of a params set together (msfragger_pep_split.py:498-535); the
+    // split modules work per file, so a joint split search stops the run, not runs per file without notice.
+    // Mutation: the joint check in ch_split_input removed; this test failed; the revert made it pass.
+    test("fragpipe_search - stub joint search with a split database stops") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            workflow {
+                """
+                def mzml_file = file("\${workDir}/sample_A.mzML")
+                mzml_file.text = "<?xml version='1.0'?><mzML></mzML>"
+                def fasta_file = file("\${workDir}/test.fasta")
+                fasta_file.text = ">PROT1\\nPEPTIDEK"
+                def fragger_params = file("\${workDir}/fragger.params")
+                fragger_params.text = "database_name = test.fasta\\ndata_type = 0\\ncalibrate_mass = 2\\noutput_report_topN = 1\\nwrite_calibrated_mzml = 0\\noutput_format = tsv_pepXML_pin"
+                def tool_configs = [
+                    msfragger: [run: true, args: '', calibrate_mass: [DDA: '2']],
+                    msbooster: [run: false, args: ''],
+                    crystalc:  [run: false, args: '']
+                ]
+                def files = [[[ id: 'sample_A', group: '', data_type: 'DDA' ], mzml_file]]
+                input[0] = channel.fromList(files)
+                input[1] = channel.value(fasta_file)
+                input[2] = channel.value(groovy.json.JsonOutput.toJson(tool_configs))
+                input[3] = channel.value([['DDA', fragger_params]])
+                input[4] = channel.value(fragger_params)
+                def msbooster_params = file("\${workDir}/msbooster_params.txt")
+                msbooster_params.text = "numThreads = 4\\n"
+                input[5] = channel.value(msbooster_params)
+                input[6] = channel.value(2)          // ch_num_slices (split database search)
+                input[7] = 'joint'                   // msfragger_search
+                input[8] = channel.value(files)
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('--msfragger_search joint does not support a split database') } }
             )
         }
     }

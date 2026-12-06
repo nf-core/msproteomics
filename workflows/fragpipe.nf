@@ -216,7 +216,9 @@ workflow MSPROTEOMICS_FRAGPIPE {
             channel.value([
                 params.metaproteomics_names_dmp ? file(params.metaproteomics_names_dmp, checkIfExists: true) : [],
                 params.metaproteomics_nodes_dmp ? file(params.metaproteomics_nodes_dmp, checkIfExists: true) : []
-            ])
+            ]),
+            params.msfragger_search,
+            ch_fragpipe_files
         )
 
         // each group's final Report psm.tsv, groups by name; IonQuant's combined_modified_peptide.tsv

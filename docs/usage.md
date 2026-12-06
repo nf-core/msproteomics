@@ -256,6 +256,35 @@ The `--fragpipe_mode` parameter controls execution mode:
 - `pipeline` (default): Modular Nextflow subworkflow execution
 - `headless`: Single-process FragPipe headless execution
 
+### MSFragger search (`--msfragger_search`)
+
+In `--fragpipe_mode pipeline`, `--msfragger_search` sets how the MSFRAGGER tasks search the LC-MS files.
+
+| Value                | MSFRAGGER tasks                                                     |
+| -------------------- | ------------------------------------------------------------------- |
+| `per_file` (default) | One task for each LC-MS file, in parallel.                          |
+| `joint`              | One task for each MSFragger params set, with all files of that set. |
+
+`joint` starts MSFragger the way FragPipe 24.0 does (`CmdMsfragger.java:539-631`):
+
+- One command for each data type: DDA (`fragger.params`, or `fragger_dda.params` when the run has DIA files), DDA+, DIA with DIA-Lib (`fragger_dia.params`) and GPF-DIA, in this order.
+- The files of a command are in FragPipe's LC-MS order: the FragPipe groups sorted by name, and the manifest order in a group (`FragpipeRun.java:1274-1281`, `TabWorkflow.getLcmsFileGroups`).
+  DIA-Umpire and diaTracer outputs take the place of their source file.
+- `--no-ptm-score-in-pin` goes on a command when one of its files asks for it (`CmdMsfragger.java:586-629`).
+- MSFragger writes one pepXML, PIN and score histogram for each file.
+  The pipeline gives each file its own outputs, so the later steps get the same per-file inputs as in `per_file` mode.
+- The task gets the resources of the `FRAGPIPEHEADLESS` task (90 CPUs and 760 GB by default).
+  Thus `num_threads` (`task.cpus`) and `-Xmx` (0.9 x `task.memory`, as `--ram` of the headless run) are the values of a headless FragPipe run with the same configuration.
+- The results of a joint task are in `msfragger/<params set>/` (for example `msfragger/fragger/`), not in `msfragger/<file>/`.
+- The console log of a joint task is one log for each command, as in FragPipe.
+
+Limits of `joint`:
+
+- A split database (`msfragger.misc.slice-db` > 1) stops the run.
+  FragPipe calibrates all files of a params set in one `--split1` call and applies one set of optimized values to all files (`msfragger_pep_split.py:498-535`), and the split-database modules of this pipeline work per file.
+- FragPipe starts one more command for a data type when the next absolute file path would make the command line longer than 30000 characters (`CmdMsfragger.java:489`, `:604`).
+  The task passes the staged file names, not the paths of a FragPipe run, so the pipeline does not apply this limit.
+
 ### SAINTexpress
 
 SAINTexpress is an optional post-run step, not part of FragPipe's run: FragPipe runs it only from its Downstream tab's own Run button (`TabDownstream.java:114-145,220`), and `FragpipeRun.java` has no SAINTexpress step.
@@ -309,6 +338,7 @@ The `test` and `test_dda_lfq` profiles (2 experiments) skip the export; `test_di
 | `--fragpipe_workflow` | FragPipe `.workflow` file (FragPipe mode)                  | Required; none with `--tmt_mode labelcheck` |
 | `--tmt_mode`          | TMT analysis mode: `labelcheck` or `quant` (FragPipe mode) | None                                        |
 | `--fragpipe_mode`     | FragPipe execution mode: `pipeline` or `headless`          | `pipeline`                                  |
+| `--msfragger_search`  | MSFragger search of pipeline mode: `per_file` or `joint`   | `per_file`                                  |
 | `--skip_qpx_export`   | Skip the [qpx export](#qpx-export-anndata--mudata)         | `false`                                     |
 | `--enable_pmultiqc`   | pmultiqc QC report ([QC report](#qc-report-pmultiqc))      | `true`                                      |
 

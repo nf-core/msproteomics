@@ -690,20 +690,20 @@ def checkCentroidFile(files) {
 }
 
 /**
- * MSFragger console logs in the order FragPipe runs MSFragger, the order of its console text, of
- * which the SDRF writer (TabMsfragger.java:2359-2363) and the second pass (FragpipeRun.java:598-635)
- * take the first "New ..." line. FragPipe's LC-MS list (FragpipeRun.java:1274-1281) holds the groups
- * sorted (TabWorkflow.getLcmsFileGroups is a TreeMap), manifest order within a group; DIA-Umpire and
- * diaTracer replace a file in place by its DDA-typed Q1, Q2, Q3 / _diatracer.mzML files
+ * Searched files in the order FragPipe gives them to MSFragger. FragPipe's LC-MS list
+ * (FragpipeRun.java:1274-1281) holds the groups sorted (TabWorkflow.getLcmsFileGroups is a TreeMap of
+ * String group names), manifest order within a group (LcmsFileGroup keeps its list as given); DIA-Umpire
+ * and diaTracer replace a file in place by its DDA-typed Q1, Q2, Q3 / _diatracer.mzML files
  * (FragpipeRun.java:1380-1382, :1421-1423; CmdUmpireSe.java:59-78, CmdDiaTracer.java:128-143).
- * CmdMsfragger.java:539-555 then runs that list bucketed in a TreeMap keyed by data type (DIA-Lib in
- * DIA; String order DDA, DDA+, DIA, GPF-DIA, not the order of the comment at :568).
+ * CmdMsfragger.java:539-551 then puts that list into a TreeMap keyed by data type (DIA-Lib in DIA;
+ * String order DDA, DDA+, DIA, GPF-DIA, not the order of the comment at :568) and runs one command
+ * per key with its files in list order (:557-631).
  *
- * @param items List of [meta, log] (meta.id, meta.data_type of the searched file)
+ * @param items List of [meta, ...] (meta.id, meta.data_type of the searched file)
  * @param spectra_files List of [meta, LC-MS file] in manifest order (meta.id, meta.group)
- * @return The logs in MSFragger's run order
+ * @return List of [bucket, item] in MSFragger's run order; bucket is the data-type key of the item's command
  */
-def msfraggerConsoleLogs(items, spectra_files) {
+def msfraggerRunOrder(items, spectra_files) {
     def buckets = ['DDA': 'DDA', 'DDA+': 'DDA+', 'DIA': 'DIA', 'DIA-Lib': 'DIA', 'GPF-DIA': 'GPF-DIA']
     // searched file id -> [group, manifest index, index of the file among the source file's outputs]
     def run_order = [:]
@@ -717,17 +717,105 @@ def msfraggerConsoleLogs(items, spectra_files) {
         outputs.eachWithIndex { output_id, n -> run_order[output_id] = [meta.group, index, n + 1] }
     }
     return items
-        .collect { meta, log_file ->
+        .collect { item ->
+            def meta = item[0]
             if (!buckets.containsKey(meta.data_type)) {
                 error("MSFragger does not search data type '${meta.data_type}' of ${meta.id} (CmdMsfragger.java:541-551)")
             }
             if (!run_order.containsKey(meta.id)) {
-                error("MSFragger log of ${meta.id} is neither an LC-MS file of the manifest nor a DIA-Umpire / diaTracer output of one")
+                error("MSFragger input ${meta.id} is neither an LC-MS file of the manifest nor a DIA-Umpire / diaTracer output of one")
             }
-            return [[buckets[meta.data_type]] + run_order[meta.id], log_file]
+            return [[buckets[meta.data_type]] + run_order[meta.id], item]
         }
         .sort(false) { a, b -> (a[0][0] <=> b[0][0]) ?: (a[0][1] <=> b[0][1]) ?: (a[0][2] <=> b[0][2]) ?: (a[0][3] <=> b[0][3]) }
-        .collect { _key, log_file -> log_file }
+        .collect { key, item -> [key[0], item] }
+}
+
+/**
+ * MSFragger console logs in the order FragPipe runs MSFragger (msfraggerRunOrder), the order of its
+ * console text, of which the SDRF writer (TabMsfragger.java:2359-2363) and the second pass
+ * (FragpipeRun.java:598-635) take the first "New ..." line. A joint search has one log per command,
+ * keyed by the first file of the command (msfraggerSearchMetas).
+ *
+ * @param items List of [meta, log] (meta.id, meta.data_type of the searched file)
+ * @param spectra_files List of [meta, LC-MS file] in manifest order (meta.id, meta.group)
+ * @return The logs in MSFragger's run order
+ */
+def msfraggerConsoleLogs(items, spectra_files) {
+    return msfraggerRunOrder(items, spectra_files).collect { _bucket, item -> item[1] }
+}
+
+/**
+ * The MSFragger commands of a joint search (--msfragger_search joint), as FragPipe builds them
+ * (CmdMsfragger.java:539-631): one command per data-type key, with all its files in FragPipe's order
+ * (msfraggerRunOrder) and the params set of that key. --no-ptm-score-in-pin goes on a command when
+ * any of its files asks for it (CmdMsfragger.java:586-629; msfraggerTrailingArgv reads the meta).
+ * FragPipe starts one more command for a key when the next absolute path would make the command line
+ * longer than 30000 characters (CmdMsfragger.java:489, :604); the task passes staged names, not
+ * FragPipe's paths, so that bound is not reproduced (docs/usage.md).
+ *
+ * @param items List of [meta, spectra, params_file, params_text], one per searched file
+ * @param spectra_files List of [meta, LC-MS file] in manifest order (meta.id, meta.group)
+ * @return List of [meta, [spectra...], params_file, params_text] in run order; meta.id is the params
+ *         file's base name and meta.joint_files holds [file meta, file name] of each file in command order
+ */
+def msfraggerJointSearches(items, spectra_files) {
+    return msfraggerRunOrder(items, spectra_files)
+        .groupBy { bucket, _item -> bucket }
+        .collect { bucket, entries ->
+            def search = entries.collect { entry -> entry[1] }
+            def params_files = search.collect { item -> item[2] }.unique { params_file -> params_file.name }
+            if (params_files.size() != 1) {
+                error("MSFragger files of data type ${bucket} have more than one params set: ${params_files.collect { params_file -> params_file.name }}")
+            }
+            def meta = [
+                id:                  params_files[0].baseName,
+                joint_files:         search.collect { item -> [item[0], item[1].name] },
+                no_ptm_score_in_pin: search.any { item -> item[0].no_ptm_score_in_pin == true }
+            ]
+            [meta, search.collect { item -> item[1] }, params_files[0], search[0][3]]
+        }
+}
+
+/**
+ * The metas of the files an MSFRAGGER task searched: the task's meta, or each file's meta of a joint search.
+ *
+ * @param meta MSFRAGGER task meta (meta.joint_files for a joint search)
+ * @return List of file metas in command order
+ */
+def msfraggerSearchMetas(meta) {
+    return meta.joint_files == null ? [meta] : meta.joint_files.collect { entry -> entry[0] }
+}
+
+/**
+ * The outputs of an MSFRAGGER task, one item per searched file, in the shape a per-file task emits
+ * (one file as a path, more as a list; a file with none gets no item). MSFragger names each output
+ * after the stem of its LC-MS file (CmdMsfragger.java:103-126; msfraggerStubFiles): <stem>.pepXML or
+ * <stem>_rank<N>.pepXML, <stem>.pin, <stem>.tsv, <stem>_scores_histogram.tsv and, next to the file,
+ * <stem>_uncalibrated.mzML / .mzBIN, <stem>_calibrated.mzML, <stem>.mzBIN_calibrated, <stem>.mzBIN_all.
+ * An output that no file or more than one file names stops the run.
+ *
+ * @param meta MSFRAGGER task meta (meta.joint_files for a joint search)
+ * @param files One output path or a list of them
+ * @return List of [file meta, path or list of paths]
+ */
+def msfraggerSearchOutputs(meta, files) {
+    if (meta.joint_files == null) {
+        return [[meta, files]]
+    }
+    def suffix = /(_rank\d+)?\.(pepXML|pin|tsv)|_scores_histogram\.tsv|_uncalibrated\.(mzML|mzBIN)|_calibrated\.mzML|\.mzBIN_(calibrated|all)/
+    def stems = meta.joint_files.collect { entry -> entry[1].contains('.') ? entry[1].substring(0, entry[1].lastIndexOf('.')) : entry[1] }
+    def owned = stems.collect { [] }
+    [files].flatten().each { f ->
+        def owners = stems.findIndexValues { stem -> f.name.startsWith(stem) && f.name.substring(stem.length()) ==~ suffix }
+        if (owners.size() != 1) {
+            error("MSFragger output ${f.name} of ${meta.id} names ${owners.size()} of its LC-MS files ${meta.joint_files.collect { entry -> entry[1] }}")
+        }
+        owned[owners[0] as int] << f
+    }
+    return [msfraggerSearchMetas(meta), owned].transpose()
+        .findAll { _file_meta, outputs -> outputs }
+        .collect { file_meta, outputs -> [file_meta, outputs.size() == 1 ? outputs[0] : outputs] }
 }
 
 /**

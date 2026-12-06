@@ -42,7 +42,7 @@ include { SORTFASTA } from '../../../modules/local/sortfasta/main'
 include { MSFRAGGERAPPLYCALIBRATION } from '../../../modules/local/msfraggerapplycalibration/main'
 include { WRITETEXTFILE as WRITE_FRAGGER_PARAMS } from '../../../modules/local/writetextfile/main'
 include { msboosterThreads; setFragpipeParamValues } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
-include { shouldRunTool; getToolEntry; getToolArgs; crystalcRunIndex; fragpipeLcmsOrderKey; compareFragpipeLcmsKeys; fraggerParamsType; fraggerCalibrateMass; fragpipeValidationLcms; fragpipeLcmsDir; fraggerWritesCalibratedMzml } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { shouldRunTool; getToolEntry; getToolArgs; crystalcRunIndex; fragpipeLcmsOrderKey; compareFragpipeLcmsKeys; fraggerParamsType; fraggerCalibrateMass; fragpipeValidationLcms; fragpipeLcmsDir; fraggerWritesCalibratedMzml; msfraggerJointSearches; msfraggerSearchMetas; msfraggerSearchOutputs } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 workflow FRAGPIPE_SEARCH {
     take:
@@ -55,8 +55,16 @@ workflow FRAGPIPE_SEARCH {
     ch_msbooster_params  // channel: path(msbooster.config) - value channel, workflow-derived MSBooster params
     ch_num_slices        // channel: val(int) - value channel, msfragger.misc.slice-db of the workflow
                          //   (1 = one search on the full FASTA, >1 = split database search)
+    msfragger_search     // val(string): 'per_file' (one MSFRAGGER task per file) or 'joint' (one task per
+                         //   params set with all its files, as FragPipe, CmdMsfragger.java:539-631)
+    ch_lcms_order        // channel: val([[meta, path(spectra)], ...]) - value channel, the LC-MS files in manifest
+                         //   order (FragPipe's MSFragger file order, msfraggerRunOrder); read in joint mode only
 
     main:
+
+    if (!(msfragger_search in ['per_file', 'joint'])) {
+        error("msfragger_search must be 'per_file' or 'joint', got '${msfragger_search}'")
+    }
 
     // Each MSFragger params set read once: [[params_type, path, text], ...] (value channel)
     ch_fragger_sets = ch_fragger_params.map { sets -> sets.collect { set -> [set[0], set[1], set[1].text] } }
@@ -107,7 +115,12 @@ workflow FRAGPIPE_SEARCH {
     // each file's params set comes from tool_configs (no params file read on the head node).
     ch_split_input = ch_search_mode.split
         .combine(ch_tool_configs)
-        .map { meta, spectra, params_file, params_text, _slices, configs ->
+        .map { meta, spectra, params_file, params_text, slices, configs ->
+            // FragPipe's split database calibrates all files of a params set in one --split1 call and applies one
+            // set of optimized values to all (msfragger_pep_split.py:498-535); the split modules here work per file
+            if (msfragger_search == 'joint') {
+                error("--msfragger_search joint does not support a split database (msfragger.misc.slice-db ${slices}): use --msfragger_search per_file")
+            }
             def calibrate_mass = fraggerCalibrateMass(configs, fraggerParamsType(meta.data_type))
             if (!(calibrate_mass in [0, 1, 2])) {
                 error("msfragger_pep_split.py needs calibrate_mass 0, 1 or 2 in ${params_file.name}, found ${calibrate_mass}")
@@ -169,9 +182,22 @@ workflow FRAGPIPE_SEARCH {
             [new_meta, spectra, params_file, params_text, chunk_fasta]
         }
 
-    ch_for_standard_search = ch_search_mode.standard
+    // per_file: one search per file. joint: one search per params set with all its files in FragPipe's
+    // order (msfraggerJointSearches); its outputs go back to the files below (msfraggerSearchOutputs).
+    ch_standard_searches = msfragger_search == 'joint'
+        ? ch_search_mode.standard
+            .map { meta, spectra, params_file, params_text, _slices -> [meta, spectra, params_file, params_text] }
+            .toList()
+            .filter { items -> items }
+            // wrap both lists: combine() concatenates list items into one tuple
+            .map { items -> [items] }
+            .combine(ch_lcms_order.map { files -> [files] })
+            .flatMap { items, files -> msfraggerJointSearches(items, files) }
+        : ch_search_mode.standard
+            .map { meta, spectra, params_file, params_text, _slices -> [meta, spectra, params_file, params_text] }
+    ch_for_standard_search = ch_standard_searches
         .combine(ch_fasta)
-        .map { meta, spectra, params_file, params_text, _slices, fasta -> [meta, spectra, params_file, params_text, fasta] }
+        .map { meta, spectra, params_file, params_text, fasta -> [meta, spectra, params_file, params_text, fasta] }
 
     MSFRAGGER(
         ch_for_standard_search.mix(ch_for_split_search)
@@ -191,13 +217,16 @@ workflow FRAGPIPE_SEARCH {
             }
     )
 
+    // A joint search's outputs, one item per searched file (msfraggerSearchOutputs), so every later step
+    // gets what a per-file search gives it. A joint log stays one log per command, keyed by its first file
+    // (FragPipe's console has one MSFragger output per command).
     ch_msfragger_out = [
-        pepxml: MSFRAGGER.out.pepxml.filter { meta, _f -> meta.chunk_id == null },
-        pin: MSFRAGGER.out.pin.filter { meta, _f -> meta.chunk_id == null },
-        tsv: MSFRAGGER.out.tsv.filter { meta, _f -> meta.chunk_id == null },
-        results_dir: MSFRAGGER.out.results_dir.filter { meta, _d -> meta.chunk_id == null },
-        lcms_files: MSFRAGGER.out.lcms_files.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
-        log: MSFRAGGER.out.log.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
+        pepxml: MSFRAGGER.out.pepxml.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
+        pin: MSFRAGGER.out.pin.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
+        tsv: MSFRAGGER.out.tsv.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
+        results_dir: MSFRAGGER.out.results_dir.filter { meta, _d -> meta.chunk_id == null }.flatMap { meta, d -> msfraggerSearchMetas(meta).collect { file_meta -> [file_meta, d] } },
+        lcms_files: MSFRAGGER.out.lcms_files.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) }.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
+        log: MSFRAGGER.out.log.map { meta, f -> [msfraggerSearchMetas(meta)[0], f] }.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
     ]
 
     // Merge the chunks of each file (msfragger_pep_split.py:401-496); groupKey carries the slice count.
@@ -413,7 +442,7 @@ workflow FRAGPIPE_SEARCH {
     msfragger_split_logs = ch_msfragger_out.log.split     // channel: [ val(meta), path(log) ] - split-mode chunk search logs (meta.id <file>_chunk_<i>)
     lcms              = ch_lcms                            // channel: [ val(meta), [ path(lcms), path(msfragger side files)... ] ] - FragPipe's LC-MS directory after the search
     // Write sub mzML (write_mzbin_all = 1): split database searches are refused with it (parse_fragpipe_workflow.py check_write_sub_mzml)
-    mzbin_all         = MSFRAGGER.out.mzbin_all.filter { meta, _f -> meta.chunk_id == null }  // channel: [ val(meta), path(<stem>.mzBIN_all) ] - read by WRITESUBMZML
+    mzbin_all         = MSFRAGGER.out.mzbin_all.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) }  // channel: [ val(meta), path(<stem>.mzBIN_all) ] - read by WRITESUBMZML
     validation_lcms   = ch_validation_lcms                 // channel: [ val(meta), path(spectra) ] - spectra file named by Percolator / PeptideProphet
     uncalibrated_mzml = ch_lcms.flatMap { meta, files -> files.findAll { f -> f.name.endsWith('_uncalibrated.mzML') }.collect { f -> [meta, f] } }  // channel: [ val(meta), path(*_uncalibrated.mzML) ] - for .d/.raw
     calibrated_mzml   = ch_lcms.flatMap { meta, files -> files.findAll { f -> f.name.endsWith('_calibrated.mzML') && !f.name.endsWith('_uncalibrated.mzML') }.collect { f -> [meta, f] } }  // channel: [ val(meta), path(*_calibrated.mzML) ] - write_calibrated_mzml with calibration

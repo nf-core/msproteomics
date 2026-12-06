@@ -62,6 +62,16 @@ input:
       description: |
         Metaproteomics taxonomy dumps (value channel); [] uses FragPipe's tools/metaproteomics/{names,nodes}.dmp.
         Structure: [ path(names.dmp) or [], path(nodes.dmp) or [] ]
+  - msfragger_search:
+      type: string
+      description: |
+        'per_file': one MSFRAGGER task for each LC-MS file. 'joint': one MSFRAGGER task for each params set
+        with all its files in FragPipe's order (CmdMsfragger.java:539-631).
+  - ch_lcms_order:
+      type: channel
+      description: |
+        Value channel, the LC-MS files in manifest order (FragPipe's MSFragger file order). Read in joint mode only.
+        Structure: [ [ val(meta), path(spectra) ], ... ]
 output:
   - searched_lcms:
       type: channel

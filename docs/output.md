@@ -278,6 +278,7 @@ Published with `--save_reference`.
 [MSFragger](https://msfragger.nesvilab.org/) performs ultrafast database search for peptide identification.
 In a split-database search (`msfragger.misc.slice-db` > 1) with mass calibration, `msfragger/` holds the `<sample>_uncalibrated.mzBIN` and, for `.raw` or `.d` input, the `<sample>_uncalibrated.mzML` the calibration search writes next to the LC-MS file; the calibrated spectra and parameters are not published, as FragPipe's `msfragger_pep_split.py` keeps them in a temporary directory that it deletes at the end.
 With a split database, the merged results of the database chunks are published in `msfragger/<sample>/` like a single search.
+With `--msfragger_search joint`, the results of each MSFragger command are published in `msfragger/<params set>/` (for example `msfragger/fragger/`): the pepXML, PIN and score histogram of each of its files, and one `fragger.params` and `msfragger.log` for the command.
 
 ### Crystal-C
 
