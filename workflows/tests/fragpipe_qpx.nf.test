@@ -166,7 +166,8 @@ nextflow_workflow {
             assertAll(
                 { assert workflow.failed },
                 { assert workflow.trace.tasks().size() == 0 },
-                { assert workflow.stdout.any { line -> line.contains('qpx export: the samplesheet has 2 experiment+bioreplicate combination(s) [control_1, treated_1]') } : workflow.stdout }
+                // Nextflow 26.11.0-edge writes the error() message to stderr only, older releases also to stdout
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('qpx export: the samplesheet has 2 experiment+bioreplicate combination(s) [control_1, treated_1]') } : (workflow.stdout + workflow.stderr) }
             )
         }
     }
