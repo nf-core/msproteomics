@@ -32,6 +32,10 @@ input:
   - annotation_rows:
       type: list
       description: TMT annotation, one [group, channel, sample_name] row per channel (the blank group is ""); [] for LFQ
+  - weights:
+      type: file
+      description: Second pass of Write sub mzML, the first-pass <stem>_percolator.weights of each <stem>_sub.mzML (meta.sub_mzml_weights), staged into raw_files/ and moved with its file into raw_files/<group>/ (headlessLayout); FragPipe finds it by a walk of the directory of the _sub.mzML (CmdPercolator.java:185-201). [] for none
+      pattern: "raw_files/*_percolator.weights"
 output:
   all_results:
     - results/**:
