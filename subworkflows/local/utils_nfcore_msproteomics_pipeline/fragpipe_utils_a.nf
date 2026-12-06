@@ -1060,11 +1060,17 @@ def diannInputDirLines(spectra) {
  * named group's files move into raw_files/<group>/ with <group>_annotation.txt ("<channel> <sample>" lines);
  * the blank group "" stays in raw_files/ with _annotation.txt, FragPipe's default name (TmtiPanel.java:712-720).
  *
+ * Second pass of Write sub mzML: FragPipe finds the --init-weights file of a <stem>_sub.mzML by a walk of the
+ * directory of that file for <stem>_percolator.weights (CmdPercolator.java:185-201; MSFragger walks the same
+ * way for --no-ptm-score-in-pin, CmdMsfragger.java:612-626). The weights are staged in raw_files/, beside a
+ * label-free file; a weights file moves with its _sub.mzML into raw_files/<group>/.
+ *
  * @param rows            [file name, experiment, bioreplicate, data type, group] per LC-MS file
  * @param annotation_rows [group, channel, sample name] per TMT channel ([] for label-free)
+ * @param weights         names of the staged <stem>_percolator.weights files (percolatorInitWeights), [] for none
  * @return Map with moves ([from, to] pairs), manifest (text, paths under {TASK_DIR}) and annotations ([path, text] pairs)
  */
-def headlessLayout(rows, annotation_rows) {
+def headlessLayout(rows, annotation_rows, weights = []) {
     def is_tmt = !annotation_rows.isEmpty()
     def moves = []
     def manifest = rows.collect { row ->
@@ -1082,6 +1088,10 @@ def headlessLayout(rows, annotation_rows) {
         }
         "{TASK_DIR}/${path}\t${row[1] ?: ''}\t${row[2] == null ? '' : row[2]}\t${row[3]}\n"
     }.join('')
+    moves += weights.collectMany { w ->
+        def lcms = "raw_files/${w.toString().replaceFirst(/_percolator\.weights$/, '_sub.mzML')}".toString()
+        moves.findAll { m -> m[0] == lcms }.collect { m -> ["raw_files/${w}".toString(), "${m[1].substring(0, m[1].lastIndexOf('/'))}/${w}".toString()] }
+    }
     def annotations = annotation_rows.collect { a -> a[0].toString() }.unique().sort().collect { group ->
         def dir = group ? "raw_files/${group}" : 'raw_files'
         def text = annotation_rows.findAll { a -> a[0].toString() == group }.collect { a -> "${a[1]} ${a[2]}\n" }.join('')

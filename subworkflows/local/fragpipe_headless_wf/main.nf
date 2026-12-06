@@ -17,7 +17,7 @@
 */
 
 include { PARSEFRAGPIPEWORKFLOW } from '../../../modules/local/parsefragpipeworkflow/main'
-include { parseFragpipeWorkflowTemplates } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { parseFragpipeWorkflowTemplates; percolatorInitWeights } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 include { FRAGPIPE_DATABASE   } from '../fragpipe_database/main'
 include { FRAGPIPEHEADLESS } from '../../../modules/local/fragpipeheadless/main'
 
@@ -63,6 +63,12 @@ workflow FRAGPIPE_HEADLESS_WF {
     ch_collected_files = ch_files
         .map { _meta, file -> file }
         .collect()
+    // Second pass of Write sub mzML: the first-pass weights of each _sub.mzML (meta.sub_mzml_weights from
+    // subMzmlWeights), which FragPipe finds by a walk of the directory of that file (CmdPercolator.java:185-201).
+    // percolatorInitWeights stops the run for more than one, as FragPipe does; [] when no file has weights.
+    ch_weights = ch_files
+        .toList()
+        .map { items -> items.collect { meta, _file -> percolatorInitWeights(meta) }.findAll { w -> w } }
 
     //
     // STEP 3: Run FragPipe headless
@@ -72,7 +78,8 @@ workflow FRAGPIPE_HEADLESS_WF {
         ch_prepared_db,
         ch_workflow_file.map { wf -> wf.text },  // value channel: the .workflow is read once, FRAGPIPEHEADLESS writes it into its work dir
         ch_manifest_rows,
-        ch_annotation_rows
+        ch_annotation_rows,
+        ch_weights
     )
 
     emit:

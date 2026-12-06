@@ -27,6 +27,7 @@ nextflow_process {
                 input[2] = 'mock'
                 input[3] = manifest_rows
                 input[4] = annotation_rows
+                input[5] = []  // no second-pass weights
                 """
             }
         }
@@ -74,6 +75,7 @@ nextflow_process {
                 input[2] = 'mock'
                 input[3] = manifest_rows
                 input[4] = annotation_rows
+                input[5] = []  // no second-pass weights
                 """
             }
         }
@@ -111,6 +113,7 @@ nextflow_process {
                 input[2] = 'mock'
                 input[3] = manifest_rows
                 input[4] = annotation_rows
+                input[5] = []  // no second-pass weights
                 """
             }
         }
@@ -156,6 +159,7 @@ nextflow_process {
                 input[2] = 'mock'
                 input[3] = manifest_rows
                 input[4] = annotation_rows
+                input[5] = []  // no second-pass weights
                 """
             }
         }
@@ -166,6 +170,57 @@ nextflow_process {
                 { assert process.success },
                 { assert uncalibrated == ['raw_files/p2_uncalibrated.mzML', 'raw_files/plex1/p1_uncalibrated.mzML'] },
                 { assert snapshot(uncalibrated).match() }
+            )
+        }
+    }
+
+    // Second pass of Write sub mzML: FragPipe finds <stem>_percolator.weights by a walk of the directory of
+    // <stem>_sub.mzML (CmdPercolator.java:185-201). Each weights file must be in that directory: beside the file
+    // of the blank group in raw_files/, and moved with the file of a named TMT group into raw_files/<group>/.
+    // Mutation: the weights moves removed from headlessLayout; this test failed (no raw_files/plex1/p1_percolator.weights);
+    // the revert made it pass again.
+    test("fragpipe_headless - stub second-pass weights in the directory of their _sub.mzML") {
+        tag "stub"
+        options "-stub"
+
+        when {
+            process {
+                """
+                def p1 = file("\${workDir}/p1_sub.mzML")
+                p1.text = "mock"
+                def p2 = file("\${workDir}/p2_sub.mzML")
+                p2.text = "mock"
+                file("\${workDir}/w").mkdirs()
+                def w1 = file("\${workDir}/w/p1_percolator.weights")
+                w1.text = "weights 1"
+                def w2 = file("\${workDir}/w/p2_percolator.weights")
+                w2.text = "weights 2"
+                def fasta_file = file("\${workDir}/test.fasta")
+                fasta_file.text = ">sp|P00001|TEST\\nMKTEST"
+                def manifest_rows = [['p1_sub.mzML', 'plex1', null, 'DDA', 'plex1'], ['p2_sub.mzML', '', null, 'DDA', '']]
+                def annotation_rows = [['plex1', '126', 'S1'], ['', '126', '_126']]
+
+                input[0] = [p1, p2]
+                input[1] = fasta_file
+                input[2] = 'mock'
+                input[3] = manifest_rows
+                input[4] = annotation_rows
+                input[5] = [w1, w2]
+                """
+            }
+        }
+
+        then {
+            // the task's weights files, relative to the task directory <workDir>/<2 hex>/<30 hex>/
+            def task_dir = /.*\/[0-9a-f]{2}\/[0-9a-f]{30}\//
+            def weights = java.nio.file.Files.walk(java.nio.file.Paths.get(workDir.toString()))
+                .filter { p -> p.toString() ==~ /${task_dir}raw_files\/.*_percolator\.weights/ }
+                .iterator()
+                .collect { p -> [p.toString().replaceFirst(task_dir, ''), p.text] }
+                .sort()
+            assertAll (
+                { assert process.success },
+                { assert weights == [['raw_files/p2_percolator.weights', 'weights 2'], ['raw_files/plex1/p1_percolator.weights', 'weights 1']] }
             )
         }
     }
