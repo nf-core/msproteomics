@@ -1401,6 +1401,68 @@ nextflow_function {
         }
     }
 
+    // The calibrated spectra of a joint split search in command order, whatever order the task's glob gives: the
+    // chunk searches take the files in the order msfragger_pep_split.py gives them (:595-611, :146-153). A file
+    // that the calibration did not calibrate is its copy under its own name (:604-610).
+    // Mutation: msfraggerJointSpectra returned the files in the order it got them; this test failed; the revert made
+    // it pass.
+    test("msfraggerJointSpectra - the calibrated spectra in command order, a copy under its own name") {
+        function "msfraggerJointSpectra"
+        when {
+            function {
+                """
+                input[0] = [id: 'fragger', joint_files: [[[id: 's_10'], 's_10.mzML'], [[id: 's_1'], 's_1.d'], [[id: 'b'], 'b.mzML']]]
+                input[1] = ['b.mzML', 's_1.mzBIN_calibrated', 's_10.mzBIN_calibrated'].collect { name -> file("/w/calibrated_spectra/\${name}") }
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { p -> p.toString().tokenize('/').last() } == ['s_10.mzBIN_calibrated', 's_1.mzBIN_calibrated', 'b.mzML'] }
+            )
+        }
+    }
+
+    // Each file of the search needs exactly one spectra file for the chunk searches.
+    // Mutation: the count check removed; this test failed; the revert made it pass.
+    test("msfraggerJointSpectra - a file with no calibrated spectra stops") {
+        function "msfraggerJointSpectra"
+        when {
+            function {
+                """
+                input[0] = [id: 'fragger', joint_files: [[[id: 'a'], 'a.mzML'], [[id: 'b'], 'b.mzML']]]
+                input[1] = [file('/w/calibrated_spectra/a.mzBIN_calibrated')]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('The calibration of fragger gives [a.mzBIN_calibrated] for its LC-MS files [a.mzML, b.mzML]') } }
+            )
+        }
+    }
+
+    // The merge names each file by Path.stem, as msfragger_pep_split.py does (:114): the name without its last suffix.
+    // Mutation: the stem cut at the first '.'; this test failed; the revert made it pass.
+    test("msfraggerStems - the name of each joint file without its last suffix") {
+        function "msfraggerStems"
+        when {
+            function {
+                """
+                input[0] = [id: 'fragger', joint_files: [[[id: 'x'], 'run.1.mzML'], [[id: 'y'], 'b.d'], [[id: 'z'], 'c']]]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == ['run.1', 'b', 'c'] }
+            )
+        }
+    }
+
     // A per-file task's outputs pass as they are, so the per_file mode is the search it was
     // Mutation: the per-file branch wrapped a single path in a list; this test failed; the revert made it pass.
     test("msfraggerSearchOutputs - a per-file task's outputs pass unchanged") {

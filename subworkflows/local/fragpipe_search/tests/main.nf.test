@@ -664,47 +664,65 @@ nextflow_workflow {
         }
     }
 
-    // FragPipe's split database calibrates all files of a params set together (msfragger_pep_split.py:498-535); the
-    // split modules work per file, so a joint split search stops the run, not runs per file without notice.
-    // Mutation: the joint check in ch_split_input removed; this test failed; the revert made it pass.
-    test("fragpipe_search - stub joint search with a split database stops") {
+    // --msfragger_search joint with a split database: FragPipe gives msfragger_pep_split.py all files of a params set
+    // (CmdMsfragger.java:557-631). The script calibrates them in one --split1 call (:502), searches each chunk with
+    // all of them in one call (:146-153) and generates their expect functions in one call (:114); the merged
+    // outputs go back to each file.
+    // Mutation: ch_searches always took the per-file branch; this test failed; the revert made it pass.
+    test("fragpipe_search - stub joint search with a split database calibrates, searches and merges all files together") {
         options "-stub"
         tag "stub"
 
         when {
             workflow {
                 """
-                def mzml_file = file("\${workDir}/sample_A.mzML")
-                mzml_file.text = "<?xml version='1.0'?><mzML></mzML>"
                 def fasta_file = file("\${workDir}/test.fasta")
-                fasta_file.text = ">PROT1\\nPEPTIDEK"
+                fasta_file.text = ">PROT1\\nPEPTIDEK\\n>PROT2\\nANOTHERK"
                 def fragger_params = file("\${workDir}/fragger.params")
-                fragger_params.text = "database_name = test.fasta\\ndata_type = 0\\ncalibrate_mass = 2\\noutput_report_topN = 1\\nwrite_calibrated_mzml = 0\\noutput_format = tsv_pepXML_pin"
-                def tool_configs = [
-                    msfragger: [run: true, args: '', calibrate_mass: [DDA: '2']],
-                    msbooster: [run: false, args: ''],
-                    crystalc:  [run: false, args: '']
-                ]
-                def files = [[[ id: 'sample_A', group: '', data_type: 'DDA' ], mzml_file]]
+                fragger_params.text = "database_name = test.fasta\\ndata_type = 0\\ncalibrate_mass = 2\\noutput_report_topN = 1\\nlocalize_delta_mass = 0\\ncheck_spectral_files = 1\\nwrite_calibrated_mzml = 0\\noutput_format = tsv_pepXML_pin\\n"
+                // manifest order b1, a2, a1: FragPipe searches group a before b, a2 before a1 (manifest order in a group)
+                def files = [['b1', 'b'], ['a2', 'a'], ['a1', 'a']].collect { id, group ->
+                    def f = file("\${workDir}/\${id}.mzML")
+                    f.text = "<?xml version='1.0'?><mzML></mzML>"
+                    [[id: id, group: group, data_type: 'DDA'], f]
+                }
+                def tool_configs = [msfragger: [run: true, args: '', calibrate_mass: [DDA: '2']], msbooster: [run: false, args: ''], crystalc: [run: false, args: '']]
                 input[0] = channel.fromList(files)
                 input[1] = channel.value(fasta_file)
                 input[2] = channel.value(groovy.json.JsonOutput.toJson(tool_configs))
                 input[3] = channel.value([['DDA', fragger_params]])
                 input[4] = channel.value(fragger_params)
-                def msbooster_params = file("\${workDir}/msbooster_params.txt")
-                msbooster_params.text = "numThreads = 4\\n"
-                input[5] = channel.value(msbooster_params)
+                input[5] = channel.empty()           // ch_msbooster_params (MSBooster off)
                 input[6] = channel.value(2)          // ch_num_slices (split database search)
                 input[7] = 'joint'                   // msfragger_search
-                input[8] = channel.value(files)
+                input[8] = channel.value(files)      // ch_lcms_order: manifest order
                 """
             }
         }
 
         then {
+            def tasks = workflow.trace.tasks()*.name
+            def count = { pattern -> tasks.count { it.contains(pattern) } }
+            def scripts = []
+            new File("${launchDir}/work").eachFileRecurse { f -> if (f.name == '.command.sh') scripts << f.text }
+            // the stubs touch the outputs of the task's files in their staged order
+            def in_order = { sh, names -> def i = names.collect { n -> sh.indexOf(n) }; i.every { x -> x >= 0 } && i == i.sort(false) }
+            def calibrate = scripts.find { sh -> sh.contains('.mzBIN_calibrated') && sh.contains('_uncalibrated.mzBIN') } ?: ''
+            def chunks = scripts.findAll { sh -> sh.contains("'fragger_chunk_") }
+            def merge = scripts.find { sh -> sh.contains("'fragger/a2.pepXML'") } ?: ''
             assertAll(
-                { assert workflow.failed },
-                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('--msfragger_search joint does not support a split database') } }
+                { assert workflow.success },
+                { assert count('MSFRAGGERCALIBRATE') == 1 : tasks },
+                { assert in_order(calibrate, ["'a2.mzBIN_calibrated'", "'a1.mzBIN_calibrated'", "'b1.mzBIN_calibrated'"]) : calibrate },
+                { assert count(':MSFRAGGER (') == 2 : tasks },
+                { assert chunks.size() == 2 && chunks.every { sh -> ['a2', 'a1', 'b1'].collect { id -> sh.indexOf("/${id}.pepXML'") }.with { i -> i.every { x -> x >= 0 } && i == i.sort(false) } } : chunks },
+                { assert count('MERGESPLITSEARCH') == 1 : tasks },
+                { assert in_order(merge, ["'fragger/a2.pepXML'", "'fragger/a1.pepXML'", "'fragger/b1.pepXML'"]) : merge },
+                { assert workflow.out.pepxml.collect { meta, f -> [meta.id, file(f).name] }.sort { item -> item[0] } ==
+                    [['a1', 'a1.pepXML'], ['a2', 'a2.pepXML'], ['b1', 'b1.pepXML']] },
+                { assert workflow.out.pin.collect { meta, f -> [meta.id, file(f).name] }.sort { item -> item[0] } ==
+                    [['a1', 'a1.pin'], ['a2', 'a2.pin'], ['b1', 'b1.pin']] },
+                { assert workflow.out.msfragger_logs.collect { meta, _f -> meta.id } == ['a2'] }
             )
         }
     }

@@ -16,7 +16,7 @@ input:
         description: "Groovy Map containing sample information"
     - "spectra":
         type: file
-        description: "Spectra file MSFRAGGERCALIBRATE calibrated"
+        description: "Spectra files MSFRAGGERCALIBRATE calibrated (one file, or all files of a joint search)"
         pattern: "*.{mzML,mzBIN,raw,d}"
     - "calibrate_log":
         type: file
@@ -37,7 +37,7 @@ output:
           description: "Groovy Map containing sample information"
       - "calibrated_spectra/*":
           type: file
-          description: "The calibrated spectra file (.mzBIN_calibrated, or the input copied when MSFragger wrote none)"
+          description: "The calibrated spectra files (.mzBIN_calibrated, or the input copied when MSFragger wrote none)"
           pattern: "calibrated_spectra/*"
       - "calibrated/${params_file.name}":
           type: file

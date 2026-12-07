@@ -9,9 +9,9 @@
  *
  * Input:
  *   - meta: Sample metadata map
- *   - spectra: the spectra file MSFRAGGERCALIBRATE calibrated
+ *   - spectra: the spectra files MSFRAGGERCALIBRATE calibrated (one search: one file, or all files of a joint search)
  *   - calibrate_log: MSFRAGGERCALIBRATE console output
- *   - calibrated_mzbin: the <stem>.mzBIN_calibrated MSFRAGGERCALIBRATE wrote ([] when none)
+ *   - calibrated_mzbin: the <stem>.mzBIN_calibrated files MSFRAGGERCALIBRATE wrote ([] when none)
  *   - params_file: the file's MSFragger search params
  *
  * Output:
@@ -50,9 +50,10 @@ process MSFRAGGERAPPLYCALIBRATION {
     """
 
     stub:
+    def spectra_files = spectra instanceof List ? spectra : [spectra]
     """
     mkdir -p calibrated calibrated_spectra
-    touch "calibrated_spectra/${spectra.baseName}.mzBIN_calibrated"
+    touch ${spectra_files.collect { f -> "'calibrated_spectra/${f.baseName}.mzBIN_calibrated'" }.join(' ')}
     cp ${params_file} calibrated/${params_file.name}
     """
 }

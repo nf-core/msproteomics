@@ -1,5 +1,5 @@
 name: "mergesplitsearch"
-description: Merge MSFragger split-database search results per sample
+description: Merge MSFragger split-database search results of one search (one file, or all files of a joint search)
 keywords:
   - proteomics
   - mass spectrometry
@@ -26,7 +26,7 @@ input:
         description: "Groovy Map containing sample information"
     - "chunk_dirs":
         type: directory
-        description: "MSFRAGGER --partial result directories of the sample, in chunk order (pepXML, PIN and score histogram per chunk), staged as chunk_1..chunk_N"
+        description: "MSFRAGGER --partial result directories of the search, in chunk order (pepXML, PIN and score histogram per chunk), staged as chunk_1..chunk_N"
     - "params_text":
         type: string
         description: "Text of the file's search params (output_report_topN, output_max_expect, output_file_extension; msfragger_pep_split.py:76-80)"
@@ -41,7 +41,7 @@ output:
           description: "Groovy Map containing sample information"
       - "${prefix}/*.pepXML":
           type: file
-          description: "Merged pepXML file"
+          description: "Merged pepXML files"
           pattern: "*.pepXML"
   pin:
     - - "meta":
@@ -49,7 +49,7 @@ output:
           description: "Groovy Map containing sample information"
       - "${prefix}/*.pin":
           type: file
-          description: "Merged PIN file"
+          description: "Merged PIN files"
           pattern: "*.pin"
   license_agreement:
     - "I_AGREE_FRAGPIPE_LICENSE_AGREEMENT":

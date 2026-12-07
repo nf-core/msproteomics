@@ -26,7 +26,7 @@ input:
         description: Sample metadata map
     - spectra:
         type: file
-        description: One mass spectrometry data file (calibration is per file)
+        description: The mass spectrometry data files of the search in command order (one file, or all files of a joint search)
         pattern: "*.{mzML,mzXML,raw,d,mgf}"
     - params_text:
         type: string

@@ -788,11 +788,24 @@ def msfraggerSearchMetas(meta) {
 }
 
 /**
+ * The stems of the LC-MS files of a joint search in command order, as msfragger_pep_split.py names their
+ * outputs (Path.stem: the name without its last suffix, :114, :163).
+ *
+ * @param meta Joint search meta (meta.joint_files)
+ * @return List of stems
+ */
+def msfraggerStems(meta) {
+    return meta.joint_files.collect { entry -> entry[1].contains('.') ? entry[1].substring(0, entry[1].lastIndexOf('.')) : entry[1] }
+}
+
+/**
  * The outputs of an MSFRAGGER task, one item per searched file, in the shape a per-file task emits
  * (one file as a path, more as a list; a file with none gets no item). MSFragger names each output
  * after the stem of its LC-MS file (CmdMsfragger.java:103-126; msfraggerStubFiles): <stem>.pepXML or
  * <stem>_rank<N>.pepXML, <stem>.pin, <stem>.tsv, <stem>_scores_histogram.tsv and, next to the file,
  * <stem>_uncalibrated.mzML / .mzBIN, <stem>_calibrated.mzML, <stem>.mzBIN_calibrated, <stem>.mzBIN_all.
+ * A file with the name of the LC-MS file is that file's (the copy of a file that the calibration of a
+ * split database did not calibrate, msfragger_pep_split.py:595-603).
  * An output that no file or more than one file names stops the run.
  *
  * @param meta MSFRAGGER task meta (meta.joint_files for a joint search)
@@ -804,18 +817,38 @@ def msfraggerSearchOutputs(meta, files) {
         return [[meta, files]]
     }
     def suffix = /(_rank\d+)?\.(pepXML|pin|tsv)|_scores_histogram\.tsv|_uncalibrated\.(mzML|mzBIN)|_calibrated\.mzML|\.mzBIN_(calibrated|all)/
-    def stems = meta.joint_files.collect { entry -> entry[1].contains('.') ? entry[1].substring(0, entry[1].lastIndexOf('.')) : entry[1] }
+    def names = meta.joint_files.collect { entry -> entry[1] }
+    def stems = msfraggerStems(meta)
     def owned = stems.collect { [] }
     [files].flatten().each { f ->
-        def owners = stems.findIndexValues { stem -> f.name.startsWith(stem) && f.name.substring(stem.length()) ==~ suffix }
-        if (owners.size() != 1) {
-            error("MSFragger output ${f.name} of ${meta.id} names ${owners.size()} of its LC-MS files ${meta.joint_files.collect { entry -> entry[1] }}")
+        def owners = (0..<stems.size()).findAll { i ->
+            f.name == names[i] || (f.name.startsWith(stems[i]) && f.name.substring(stems[i].length()) ==~ suffix)
         }
-        owned[owners[0] as int] << f
+        if (owners.size() != 1) {
+            error("MSFragger output ${f.name} of ${meta.id} names ${owners.size()} of its LC-MS files ${names}")
+        }
+        owned[owners[0]] << f
     }
     return [msfraggerSearchMetas(meta), owned].transpose()
         .findAll { _file_meta, outputs -> outputs }
         .collect { file_meta, outputs -> [file_meta, outputs.size() == 1 ? outputs[0] : outputs] }
+}
+
+/**
+ * The spectra of a joint split-database search after its calibration, one per LC-MS file in command
+ * order: msfragger_pep_split.py searches each chunk with the calibrated files in the order of its input
+ * files (:595-611, :146-153). A file with no spectra file or more than one stops the run.
+ *
+ * @param meta Joint search meta (meta.joint_files)
+ * @param files The calibrated spectra (MSFRAGGERAPPLYCALIBRATION), in any order
+ * @return List of paths in command order
+ */
+def msfraggerJointSpectra(meta, files) {
+    def spectra = msfraggerSearchOutputs(meta, files)
+    if (spectra.size() != meta.joint_files.size() || spectra.any { item -> item[1] instanceof List }) {
+        error("The calibration of ${meta.id} gives ${[files].flatten().collect { f -> f.name }} for its LC-MS files ${meta.joint_files.collect { entry -> entry[1] }}: one spectra file for each LC-MS file expected (msfragger_pep_split.py:595-603)")
+    }
+    return spectra.collect { item -> item[1] }
 }
 
 /**

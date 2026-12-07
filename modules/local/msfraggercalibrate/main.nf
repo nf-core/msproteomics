@@ -1,15 +1,16 @@
 /*
- * MSFRAGGERCALIBRATE: MSFragger calibration search (--split1) of one file for a split-database search
+ * MSFRAGGERCALIBRATE: MSFragger calibration search (--split1) of a split-database search
  *
- * The MSFragger run of calibrate() in FragPipe 24.0 tools/msfragger_pep_split.py (lines 498-503) for one
- * spectra file and its data type's params set. FragPipe runs the split script per params set; the
- * per-file patched FragPipe used for golden comparison runs it per file, so calibration is per file.
+ * The MSFragger run of calibrate() in FragPipe 24.0 tools/msfragger_pep_split.py (lines 498-503) for the
+ * spectra files of one search and their data type's params set. FragPipe runs the split script per params
+ * set with all its files (--msfragger_search joint); the per-file patched FragPipe used for golden
+ * comparison runs it per file (per_file).
  * Run only when the params have calibrate_mass = 1 or 2 (msfragger_pep_split.py:631-632).
  * MSFRAGGERAPPLYCALIBRATION turns its output into the search params and spectra (lines 524-611).
  *
  * Input:
  *   - meta: Sample metadata map
- *   - spectra: one mass spectrometry data file
+ *   - spectra: the mass spectrometry data files of the search, in command order
  *   - params_text: text of the file's MSFragger params (fragger.params / fragger_dia.params / ...)
  *   - fasta: the protein-sorted FASTA (SORTFASTA, msfragger_pep_split.py sample_fasta)
  *
@@ -53,13 +54,14 @@ process MSFRAGGERCALIBRATE {
     def mem = fragpipeJavaMemGb(task)
     def tools = fragpipeTools(task)
     def agreement = requireFragpipeLicenseAgreement(task)
+    def spectra_files = spectra instanceof List ? spectra : [spectra]
     // The search params pointing at the sorted FASTA (msfragger_pep_split.py:499-501), values replaced in place
     def calibrate_params = setFragpipeParamValues(params_text, [database_name: "{TASK_DIR}/${fasta}", num_threads: task.cpus])
     // argv as msfragger_pep_split.py:502: msfragger_cmd + [params, --license <file>, --split1, files]
     // (msfragger_cmd = "java -jar -Dfile.encoding=UTF-8 -Xmx<ram>G <jar>", CmdMsfragger.java:516-528).
     // MSFragger finds ext/thermo and ext/bruker next to its jar; FragPipe passes no -Dlibs.* (msfragger_pep_split.py:502).
     def argv = ['java', '-Duser.home={TASK_DIR}', '-jar', '-Dfile.encoding=UTF-8', "-Xmx${mem}G", tools.msfragger_jar,
-        '{TASK_DIR}/calibrate_fragger.params', '--license', tools.license, '--split1', spectra.name]
+        '{TASK_DIR}/calibrate_fragger.params', '--license', tools.license, '--split1'] + spectra_files.collect { f -> f.name }
     def log_argv = argv.collect { word -> word == tools.license ? '<license>' : word }
     """
     ${rawLinkCopies(spectra)}
@@ -79,8 +81,9 @@ process MSFRAGGERCALIBRATE {
 
     stub:
     def tools = fragpipeTools(task)
+    def spectra_files = spectra instanceof List ? spectra : [spectra]
     """
-    touch "${spectra.baseName}.mzBIN_calibrated" "${spectra.baseName}_uncalibrated.mzBIN"
+    touch ${spectra_files.collect { f -> "'${f.baseName}.mzBIN_calibrated' '${f.baseName}_uncalibrated.mzBIN'" }.join(' ')}
     touch I_AGREE_FRAGPIPE_LICENSE_AGREEMENT msfragger_calibrate.log
     echo "${tools.msfragger_version}" > .msfragger_version
     echo "${tools.fragpipe_version}" > .fragpipe_version

@@ -903,7 +903,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--sample_name",
         required=True,
-        help="Sample stem name (e.g., sample_001)",
+        nargs="+",
+        help="Stem names of the searched files in command order (e.g., sample_001); their histograms "
+        "go to one --generate_expect_functions call (msfragger_pep_split.py:114)",
     )
     parser.add_argument(
         "--chunk_dirs",
@@ -998,47 +1000,49 @@ def main() -> None:
     )
 
     print(
-        f"Merging split search results for sample '{args.sample_name}' "
+        f"Merging split search results for samples {args.sample_name} "
         f"from {args.num_chunks} chunks",
         flush=True,
     )
 
-    # Step 1: Sum score histograms across chunks
+    # Step 1: Sum score histograms across chunks (msfragger_pep_split.py:157-163)
     print("Step 1: Combining score histograms...", flush=True)
-    combined_histo = write_combined_scores_histo(args.sample_name, chunk_dirs, outdir)
-    print(f"  Combined histogram: {combined_histo}", flush=True)
+    combined_histos = [write_combined_scores_histo(sample, chunk_dirs, outdir) for sample in args.sample_name]
+    print(f"  Combined histograms: {combined_histos}", flush=True)
 
-    # Step 2: Generate expect functions using MSFragger
+    # Step 2: one MSFragger call generates the expect functions of all samples (msfragger_pep_split.py:114, :639-640)
     print("Step 2: Generating expect functions...", flush=True)
 
     generate_expect_cmd = [
         *msfragger_cmd,
         "--generate_expect_functions",
-        str(combined_histo.name),
+        *[str(histo.name) for histo in combined_histos],
     ]
     shown = [("<license>" if i and generate_expect_cmd[i - 1] == "--license" else t) for i, t in enumerate(generate_expect_cmd)]
     print(f"  Command: {' '.join(shown)}", flush=True)
     subprocess.run(generate_expect_cmd, cwd=str(outdir), check=True)
 
-    # Verify expect score file was created
-    expect_tsv = outdir / f"{args.sample_name}_expectscore.tsv"
-    if not expect_tsv.exists():
-        raise RuntimeError(
-            f"Expected expect score file not found: {expect_tsv}. "
-            f"MSFragger --generate_expect_functions may have failed."
-        )
+    # Verify expect score files were created
+    for sample in args.sample_name:
+        expect_tsv = outdir / f"{sample}_expectscore.tsv"
+        if not expect_tsv.exists():
+            raise RuntimeError(
+                f"Expected expect score file not found: {expect_tsv}. "
+                f"MSFragger --generate_expect_functions may have failed."
+            )
 
-    # Step 3: Merge pepXML and PIN files
+    # Step 3: Merge pepXML and PIN files of each sample (msfragger_pep_split.py:488-496)
     print("Step 3: Merging pepXML and PIN files...", flush=True)
-    combine_results(
-        sample_name=args.sample_name,
-        chunk_dirs=chunk_dirs,
-        outdir=outdir,
-        fasta_path=args.fasta_path,
-        output_report_topN=args.output_report_topN,
-        output_max_expect=args.output_max_expect,
-        output_file_extension=args.output_file_extension,
-    )
+    for sample in args.sample_name:
+        combine_results(
+            sample_name=sample,
+            chunk_dirs=chunk_dirs,
+            outdir=outdir,
+            fasta_path=args.fasta_path,
+            output_report_topN=args.output_report_topN,
+            output_max_expect=args.output_max_expect,
+            output_file_extension=args.output_file_extension,
+        )
 
     print(f"Merge complete. Results in: {outdir}", flush=True)
 

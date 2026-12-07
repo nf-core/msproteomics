@@ -277,11 +277,13 @@ In `--fragpipe_mode pipeline`, `--msfragger_search` sets how the MSFRAGGER tasks
   Thus `num_threads` (`task.cpus`) and `-Xmx` (0.9 x `task.memory`, as `--ram` of the headless run) are the values of a headless FragPipe run with the same configuration.
 - The results of a joint task are in `msfragger/<params set>/` (for example `msfragger/fragger/`), not in `msfragger/<file>/`.
 - The console log of a joint task is one log for each command, as in FragPipe.
+- With a split database (`msfragger.misc.slice-db` > 1), FragPipe gives `msfragger_pep_split.py` the same files (`CmdMsfragger.java:557-631`), and `joint` runs its steps on all files of a params set:
+  one `--split1` calibration (`MSFRAGGERCALIBRATE`, `msfragger_pep_split.py:502`), one set of optimized values for all files (`MSFRAGGERAPPLYCALIBRATION`, `:524-611`), one search of all files for each database chunk (`MSFRAGGER`, `:146-153`), and one `--generate_expect_functions` call over the histograms of all files before the merge of each file (`MERGESPLITSEARCH`, `:114`, `:488-496`).
+  These tasks get the resources of the `FRAGPIPEHEADLESS` task too.
+  The chunk searches run as parallel tasks; the script runs them one after the other.
 
 Limits of `joint`:
 
-- A split database (`msfragger.misc.slice-db` > 1) stops the run.
-  FragPipe calibrates all files of a params set in one `--split1` call and applies one set of optimized values to all files (`msfragger_pep_split.py:498-535`), and the split-database modules of this pipeline work per file.
 - FragPipe starts one more command for a data type when the next absolute file path would make the command line longer than 30000 characters (`CmdMsfragger.java:489`, `:604`).
   The task passes the staged file names, not the paths of a FragPipe run, so the pipeline does not apply this limit.
 

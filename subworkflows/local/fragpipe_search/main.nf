@@ -6,10 +6,11 @@
     and optional chimeric artifact removal with Crystal-C.
 
     Supports two modes:
-    - Standard (num_slices <= 1): search per-sample on the full FASTA
-    - Split database (num_slices > 1): calibrate each file (calibrate_mass 1/2),
-      split FASTA into M chunks, search M chunks x N files in parallel with each
-      file's params, merge results per file
+    - Standard (num_slices <= 1): search the full FASTA, one search per file
+      (--msfragger_search per_file) or per params set with all its files (joint)
+    - Split database (num_slices > 1): calibrate each search (calibrate_mass 1/2),
+      split FASTA into M chunks, search M chunks x N searches in parallel with each
+      search's params, merge results per search and give them back to each file
 
     MSFragger builds its pepindex inside every search call, as in FragPipe (FragPipe never
     prebuilds one for a search; CmdMsfraggerDigest only runs for transfer learning,
@@ -23,7 +24,7 @@
     Note: Crystal-C reads mzML, mzXML and RAW only; other formats stop the run, as in FragPipe.
 
     Modules:
-    - MSFRAGGERCALIBRATE (per-file mass calibration + param optimization for split search)
+    - MSFRAGGERCALIBRATE (mass calibration + param optimization for split search, per file or per joint search)
     - SPLITFASTA (FASTA splitting for split search)
     - MSFRAGGER (database search)
     - MERGESPLITSEARCH (merge split search results)
@@ -42,7 +43,7 @@ include { SORTFASTA } from '../../../modules/local/sortfasta/main'
 include { MSFRAGGERAPPLYCALIBRATION } from '../../../modules/local/msfraggerapplycalibration/main'
 include { WRITETEXTFILE as WRITE_FRAGGER_PARAMS } from '../../../modules/local/writetextfile/main'
 include { msboosterThreads; setFragpipeParamValues } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
-include { shouldRunTool; getToolEntry; getToolArgs; crystalcRunIndex; fragpipeLcmsOrderKey; compareFragpipeLcmsKeys; fraggerParamsType; fraggerCalibrateMass; fragpipeValidationLcms; fragpipeLcmsDir; fraggerWritesCalibratedMzml; msfraggerJointSearches; msfraggerSearchMetas; msfraggerSearchOutputs } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { shouldRunTool; getToolEntry; getToolArgs; crystalcRunIndex; fragpipeLcmsOrderKey; compareFragpipeLcmsKeys; fraggerParamsType; fraggerCalibrateMass; fragpipeValidationLcms; fragpipeLcmsDir; fraggerWritesCalibratedMzml; msfraggerJointSearches; msfraggerSearchMetas; msfraggerSearchOutputs; msfraggerJointSpectra } from '../utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 workflow FRAGPIPE_SEARCH {
     take:
@@ -90,7 +91,21 @@ workflow FRAGPIPE_SEARCH {
     // >1 = msfragger_pep_split.py (CmdMsfragger.java:337, :519-528).
     ch_slices = ch_num_slices
 
-    ch_search_mode = ch_for_msfragger
+    // per_file: one search per file. joint: one search per params set with all its files in FragPipe's
+    // order (msfraggerJointSearches), with a single or a split database: FragPipe gives msfragger_pep_split.py
+    // the same files as MSFragger (CmdMsfragger.java:557-631). The outputs go back to the files below
+    // (msfraggerSearchOutputs).
+    ch_searches = msfragger_search == 'joint'
+        ? ch_for_msfragger
+            .toList()
+            .filter { items -> items }
+            // wrap both lists: combine() concatenates list items into one tuple
+            .map { items -> [items] }
+            .combine(ch_lcms_order.map { files -> [files] })
+            .flatMap { items, files -> msfraggerJointSearches(items, files) }
+        : ch_for_msfragger
+
+    ch_search_mode = ch_searches
         .combine(ch_slices)
         .branch { _meta, _spectra, _params_file, _params_text, slices ->
             split: slices > 1
@@ -100,14 +115,15 @@ workflow FRAGPIPE_SEARCH {
     // ---------------------------------------------------------------------
     // SPLIT DATABASE (slices > 1)
     // Replicates FragPipe 24.0 tools/msfragger_pep_split.py, which FragPipe runs once per
-    // data-type params set (CmdMsfragger.java:555-611); here per file, as the per-file patched
-    // FragPipe used for golden comparison does:
-    //   1. calibrate_mass 1/2: calibrate the file against the full sorted FASTA (--split1) and
-    //      apply the optimized values to the file's params (msfragger_pep_split.py:498-611);
-    //      calibrate_mass 0: search the file and its params as they are (:630-631)
+    // data-type params set with all its files (CmdMsfragger.java:555-631). joint does the same;
+    // per_file runs it per file, as the per-file patched FragPipe used for golden comparison does:
+    //   1. calibrate_mass 1/2: calibrate the files against the full sorted FASTA in one --split1 call
+    //      (:502) and apply its optimized values to the params (msfragger_pep_split.py:498-611);
+    //      calibrate_mass 0: search the files and their params as they are (:630-631)
     //   2. split the FASTA into M chunks
-    //   3. search every chunk with --partial (:146-153)
-    //   4. merge the chunk results per file (:401-496)
+    //   3. search every chunk with --partial, all files of the search in one call (:146-153)
+    //   4. one --generate_expect_functions call over the histograms of the files (:114), then
+    //      merge the chunk results per file (:401-496)
     // ---------------------------------------------------------------------
 
     // FragPipe's split database checks (CmdMsfragger.java:337-357) run in PARSEFRAGPIPEWORKFLOW,
@@ -115,13 +131,8 @@ workflow FRAGPIPE_SEARCH {
     // each file's params set comes from tool_configs (no params file read on the head node).
     ch_split_input = ch_search_mode.split
         .combine(ch_tool_configs)
-        .map { meta, spectra, params_file, params_text, slices, configs ->
-            // FragPipe's split database calibrates all files of a params set in one --split1 call and applies one
-            // set of optimized values to all (msfragger_pep_split.py:498-535); the split modules here work per file
-            if (msfragger_search == 'joint') {
-                error("--msfragger_search joint does not support a split database (msfragger.misc.slice-db ${slices}): use --msfragger_search per_file")
-            }
-            def calibrate_mass = fraggerCalibrateMass(configs, fraggerParamsType(meta.data_type))
+        .map { meta, spectra, params_file, params_text, _slices, configs ->
+            def calibrate_mass = fraggerCalibrateMass(configs, fraggerParamsType(msfraggerSearchMetas(meta)[0].data_type))
             if (!(calibrate_mass in [0, 1, 2])) {
                 error("msfragger_pep_split.py needs calibrate_mass 0, 1 or 2 in ${params_file.name}, found ${calibrate_mass}")
             }
@@ -149,9 +160,9 @@ workflow FRAGPIPE_SEARCH {
     )
 
     // [meta, spectra to search, search params, its text]; the calibrated params file is a small task
-    // output with no text emit, read once here
+    // output with no text emit, read once here. A joint search keeps its files in command order.
     ch_split_search_input = MSFRAGGERAPPLYCALIBRATION.out.calibrated
-        .map { meta, spectra, params_file -> [meta, spectra, params_file, params_file.text] }
+        .map { meta, spectra, params_file -> [meta, meta.joint_files == null ? spectra : msfraggerJointSpectra(meta, spectra), params_file, params_file.text] }
         .mix(ch_split_input.direct.map { meta, spectra, params_file, params_text, _cal -> [meta, spectra, params_file, params_text] })
 
     // The FASTA is split only when the workflow asks for slices (msfragger_pep_split.py:96-137).
@@ -170,7 +181,7 @@ workflow FRAGPIPE_SEARCH {
             }
         }
 
-    // Every (file, chunk) pair with the file's params; MSFRAGGER adds --partial <chunk_id>
+    // Every (search, chunk) pair with the search's params; MSFRAGGER adds --partial <chunk_id>
     // (msfragger_pep_split.py:146-153).
     ch_for_split_search = ch_split_search_input
         .combine(ch_chunk_fastas.map { chunk_meta, fasta -> [chunk_meta.chunk_id, fasta] })
@@ -182,22 +193,9 @@ workflow FRAGPIPE_SEARCH {
             [new_meta, spectra, params_file, params_text, chunk_fasta]
         }
 
-    // per_file: one search per file. joint: one search per params set with all its files in FragPipe's
-    // order (msfraggerJointSearches); its outputs go back to the files below (msfraggerSearchOutputs).
-    ch_standard_searches = msfragger_search == 'joint'
-        ? ch_search_mode.standard
-            .map { meta, spectra, params_file, params_text, _slices -> [meta, spectra, params_file, params_text] }
-            .toList()
-            .filter { items -> items }
-            // wrap both lists: combine() concatenates list items into one tuple
-            .map { items -> [items] }
-            .combine(ch_lcms_order.map { files -> [files] })
-            .flatMap { items, files -> msfraggerJointSearches(items, files) }
-        : ch_search_mode.standard
-            .map { meta, spectra, params_file, params_text, _slices -> [meta, spectra, params_file, params_text] }
-    ch_for_standard_search = ch_standard_searches
+    ch_for_standard_search = ch_search_mode.standard
         .combine(ch_fasta)
-        .map { meta, spectra, params_file, params_text, fasta -> [meta, spectra, params_file, params_text, fasta] }
+        .map { meta, spectra, params_file, params_text, _slices, fasta -> [meta, spectra, params_file, params_text, fasta] }
 
     MSFRAGGER(
         ch_for_standard_search.mix(ch_for_split_search)
@@ -217,23 +215,24 @@ workflow FRAGPIPE_SEARCH {
             }
     )
 
-    // A joint search's outputs, one item per searched file (msfraggerSearchOutputs), so every later step
-    // gets what a per-file search gives it. A joint log stays one log per command, keyed by its first file
-    // (FragPipe's console has one MSFragger output per command).
+    // A search's outputs, one item per searched file (msfraggerSearchOutputs), so every later step gets what
+    // a per-file search gives it. A joint log stays one log per command, keyed by its first file (FragPipe's
+    // console has one MSFragger output per command). The chunk searches of a split database stay one item
+    // per task for the merge.
     ch_msfragger_out = [
         pepxml: MSFRAGGER.out.pepxml.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
         pin: MSFRAGGER.out.pin.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
         tsv: MSFRAGGER.out.tsv.filter { meta, _f -> meta.chunk_id == null }.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) },
         results_dir: MSFRAGGER.out.results_dir.filter { meta, _d -> meta.chunk_id == null }.flatMap { meta, d -> msfraggerSearchMetas(meta).collect { file_meta -> [file_meta, d] } },
-        lcms_files: MSFRAGGER.out.lcms_files.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) }.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
-        log: MSFRAGGER.out.log.map { meta, f -> [msfraggerSearchMetas(meta)[0], f] }.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
+        lcms_files: MSFRAGGER.out.lcms_files.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
+        log: MSFRAGGER.out.log.branch { meta, _f -> split: meta.chunk_id != null; standard: true },
     ]
 
-    // Merge the chunks of each file (msfragger_pep_split.py:401-496); groupKey carries the slice count.
+    // Merge the chunks of each search (msfragger_pep_split.py:401-496); groupKey carries the slice count.
     ch_split_keyed = ch_split_search_input
         .map { meta, _spectra, _params_file, params_text -> [meta.id, meta, params_text] }
 
-    // Each file's chunk result directories in chunk order (msfragger_pep_split.py merges chunks 0..N-1)
+    // Each search's chunk result directories in chunk order (msfragger_pep_split.py merges chunks 0..N-1)
     ch_split_dirs = MSFRAGGER.out.results_dir
         .filter { meta, _dir -> meta.chunk_id != null }
         .combine(ch_slices)
@@ -247,8 +246,8 @@ workflow FRAGPIPE_SEARCH {
 
     MERGESPLITSEARCH(ch_for_merge, ch_fasta)
 
-    ch_msfragger_pepxml = ch_msfragger_out.pepxml.mix(MERGESPLITSEARCH.out.pepxml)
-    ch_msfragger_pin = ch_msfragger_out.pin.mix(MERGESPLITSEARCH.out.pin)
+    ch_msfragger_pepxml = ch_msfragger_out.pepxml.mix(MERGESPLITSEARCH.out.pepxml.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) })
+    ch_msfragger_pin = ch_msfragger_out.pin.mix(MERGESPLITSEARCH.out.pin.flatMap { meta, f -> msfraggerSearchOutputs(meta, f) })
     ch_msfragger_tsv = ch_msfragger_out.tsv  // no per-file TSV from the merge
     ch_msfragger_results_dir = ch_msfragger_out.results_dir
     // Files MSFragger writes next to the LC-MS file (_uncalibrated.mzML for .raw/.d, _calibrated.mzML,
@@ -257,26 +256,28 @@ workflow FRAGPIPE_SEARCH {
     ch_split_meta = ch_split_keyed.map { id, meta, _params_text -> [id, meta] }
     ch_msfragger_lcms_files = ch_msfragger_out.lcms_files.standard
         .mix(MSFRAGGERCALIBRATE.out.uncalibrated_mzml)
+        .flatMap { meta, f -> msfraggerSearchOutputs(meta, f) }
         .mix(
             ch_msfragger_out.lcms_files.split
                 .filter { meta, _files -> meta.chunk_id == 0 }
                 .map { meta, files -> [meta.original_id, files] }
                 // no failOnMismatch: lcms_files is optional (MSFragger writes none for an mzML input without calibration output)
                 .join(ch_split_meta)
-                .map { _id, files, meta -> [meta, files] }
+                .flatMap { _id, files, meta -> msfraggerSearchOutputs(meta, files) }
         )
-    // MSFragger console output per file for FRAGPIPESDRF (FragpipeRun.java:586): the search log;
-    // in split mode the calibration log (calibrate_mass 1/2, it read the original file) or chunk 0's
-    // search log (calibrate_mass 0).
+    // MSFragger console output per command for FRAGPIPESDRF (FragpipeRun.java:586), keyed by its first file:
+    // the search log; in split mode the calibration log (calibrate_mass 1/2, it read the original files) or
+    // chunk 0's search log (calibrate_mass 0).
     ch_msfragger_logs = ch_msfragger_out.log.standard
         .mix(MSFRAGGERCALIBRATE.out.log)
+        .map { meta, log_file -> [msfraggerSearchMetas(meta)[0], log_file] }
         .mix(
             ch_msfragger_out.log.split
                 .filter { meta, _log_file -> meta.chunk_id == 0 }
                 .map { meta, log_file -> [meta.original_id, log_file] }
                 // no failOnMismatch: chunk 0 logs of calibrated files are dropped here (their log is MSFRAGGERCALIBRATE's)
                 .join(ch_split_input.direct.map { meta, _spectra, _params_file, _params_text, _cal -> [meta.id, meta] })
-                .map { _id, log_file, meta -> [meta, log_file] }
+                .map { _id, log_file, meta -> [msfraggerSearchMetas(meta)[0], log_file] }
         )
 
     //

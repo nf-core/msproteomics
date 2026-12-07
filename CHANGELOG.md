@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `--msfragger_search joint` (FragPipe pipeline mode): one MSFRAGGER task for each MSFragger params set with all its LC-MS files in FragPipe's order, as FragPipe 24.0 calls MSFragger (`CmdMsfragger.java:539-631`); the outputs go back to each file, so the later steps do not change. The default `per_file` keeps one task for each file. A split database stops the run in `joint` mode.
+- `--msfragger_search joint` (FragPipe pipeline mode): one MSFRAGGER task for each MSFragger params set with all its LC-MS files in FragPipe's order, as FragPipe 24.0 calls MSFragger (`CmdMsfragger.java:539-631`); the outputs go back to each file, so the later steps do not change. The default `per_file` keeps one task for each file.
+- `--msfragger_search joint` with a split database (`msfragger.misc.slice-db` > 1): as `msfragger_pep_split.py`, one `--split1` calibration of all files of a params set (`:502`), one set of optimized values for all of them (`:524-611`), one search of all files for each chunk (`:146-153`) and one `--generate_expect_functions` call over all their histograms (`:114`); the merged outputs go back to each file.
 - `main.nf` follows the nf-core template: `PIPELINE_INITIALISATION` (nf-schema parameter and samplesheet validation, `--help`, `--version`), the `NFCORE_MSPROTEOMICS` named workflow, a pipeline-level `MULTIQC` with software versions from the `versions` topic, and `PIPELINE_COMPLETION` (summary and email); none of these ran before.
 - `PMULTIQC` runs in the DIA workflow when `--enable_pmultiqc` is set (the default); the module existed but was never called.
 - `PMULTIQC_FRAGPIPE`: a pmultiqc report of FragPipe results (its FragPipe plugin) in `--mode fragpipe`, both `--fragpipe_mode` values and the TMT label check, when `--enable_pmultiqc` is set.

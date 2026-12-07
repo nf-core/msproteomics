@@ -431,7 +431,7 @@
                     "description": "MSFragger search of --fragpipe_mode pipeline: per_file (one MSFragger task for each LC-MS file) or joint (one MSFragger task for each params set with all its files, as FragPipe).",
                     "enum": ["per_file", "joint"],
                     "fa_icon": "fas fa-layer-group",
-                    "help_text": "- per_file: one MSFragger task for each LC-MS file, in parallel.\n- joint: one MSFragger task for each FragPipe params set (DDA, DDA+, DIA with DIA-Lib, GPF-DIA), with all files of that set in FragPipe's order, as FragPipe calls MSFragger (CmdMsfragger.java:539-631). The task gets the resources of the FragPipe headless task. A split database (msfragger.misc.slice-db > 1) is not supported in joint mode."
+                    "help_text": "- per_file: one MSFragger task for each LC-MS file, in parallel.\n- joint: one MSFragger task for each FragPipe params set (DDA, DDA+, DIA with DIA-Lib, GPF-DIA), with all files of that set in FragPipe's order, as FragPipe calls MSFragger (CmdMsfragger.java:539-631). The task gets the resources of the FragPipe headless task. With a split database (msfragger.misc.slice-db > 1), the calibration, each chunk search and the expect functions also take all files of the set, as msfragger_pep_split.py."
                 },
                 "fragpipe_threads": {
                     "type": "integer",
