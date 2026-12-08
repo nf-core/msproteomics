@@ -146,7 +146,7 @@ class TestTasksKnowOnlyWorkdir(unittest.TestCase):
     def test_scope_covers_helpers_and_task_scripts(self):
         names = {p.name for p in HELPERS + SCRIPTS}
         for expected in ("fragpipe_utils_a.nf", "fragpipe_utils_b.nf", "philosopher_relocate_workspace.py",
-                         "merge_split_search.py"):
+                         "pepxml_relocate_database.py", "merge_split_search.py"):
             self.assertIn(expected, names)
 
     def test_every_local_module_parses(self):
