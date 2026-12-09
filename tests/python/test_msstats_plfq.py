@@ -3,6 +3,7 @@
 
 import csv
 import io
+import os
 import shutil
 import subprocess
 import tempfile
@@ -10,6 +11,9 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "msstats_plfq.R"
+
+# Skipped without Rscript, except in CI (CI set, as in GitHub Actions), where they run and fail without it
+requires_rscript = unittest.skipUnless(shutil.which("Rscript") or os.environ.get("CI"), "Rscript not installed")
 
 # Evaluates only the script's function definitions (the script itself loads MSstats and reads its input
 # at top level).
@@ -47,7 +51,7 @@ MSSTATS_IN_HEADER = (
 )
 
 
-@unittest.skipUnless(shutil.which("Rscript"), "Rscript not installed")
+@requires_rscript
 class TestParseContrasts(unittest.TestCase):
     def contrasts(self, contrast_str, levels, control):
         out = subprocess.run(
@@ -83,7 +87,7 @@ class TestParseContrasts(unittest.TestCase):
         self.assertEqual(self.contrasts("B-A;C-A", ["A", "B", "C"], ""), {"B-A": [-1, 1, 0], "C-A": [-1, 0, 1]})
 
 
-@unittest.skipUnless(shutil.which("Rscript"), "Rscript not installed")
+@requires_rscript
 class TestReadInput(unittest.TestCase):
     """read_msstats_input keeps the Condition names, so --ref_condition finds its level."""
 

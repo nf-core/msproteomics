@@ -22,7 +22,8 @@ test-integration:
 test-parity:
 	$(NFT) --tag parity
 
-## Python unit tests of bin/, tests/tools/ and the module scripts (deps: tests/python/requirements.txt)
+## Python unit tests of bin/, tests/tools/ and the module scripts (deps: tests/python/requirements.txt;
+## Rscript for tests/python/test_msstats_plfq.py, skipped without it outside CI)
 PYTHON_TEST_PATHS = tests/python modules/local/parsefragpipeworkflow/tests/python
 test-python:
 	python3 -m pytest $(PYTHON_TEST_PATHS)
