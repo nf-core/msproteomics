@@ -18,7 +18,7 @@
  *   - fragger_params: the MSFragger params file MSBooster reads (CmdMSBooster.java:134-149)
  *   - library: the file of msbooster.spectral-library-path (spectraPredFile/RTPredFile/IMPredFile; CmdMSBooster.java:180-184), staged as spectral_library/<name>, [] without one
  *   - has_ion_mobility: true when any LC-MS file of the run is timsTOF data
- *   - threads: numThreads of params_text (workflow.threads / --fragpipe_threads); the task asks for that many cores
+ *   - threads: numThreads of params_text (workflow.threads / --fragpipe_threads); the task cpus are set apart (conf/base.config)
  *   - pin_dirs: FragPipe group of each PIN (same order as pin_files; '' for the blank group); MSBooster is given <group>/<pin>
  *
  * Output:
