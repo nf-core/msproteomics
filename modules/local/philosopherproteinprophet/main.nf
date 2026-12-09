@@ -13,10 +13,17 @@ process PHILOSOPHERPROTEINPROPHET {
     //   source_files record them
     // proteinprophet_cli: workflow protein-prophet.cmd-opts
     tuple val(meta), path(pepxml_files, stageAs: 'pepxml_inputs/?/*'), val(filelist_paths), val(proteinprophet_cli)
-    // database: the run's FASTA. ProteinProphet opens the file named in the pepXML header (search_database
-    //   local_path, a symlink to this FASTA in the work dir of the search or of the split-database merge) for
-    //   protein length, coverage and mu; staging it makes its real location visible in the container. Without it ProteinProphet warns
-    //   "Cannot open DB", writes prot_length 0 and no percent_coverage
+    // database: the run's FASTA. ProteinProphet reads protein lengths, descriptions, coverage and mu from
+    //   the last FASTA path the pepXMLs name: search_database local_path (written by the search or the
+    //   split-database merge, copied by Percolator) and database_refresh_timestamp database (written by
+    //   PeptideProphet's refresh), in every run summary. Each is an absolute path in the work dir of the
+    //   task that wrote it, where this FASTA was staged. A task run in a scratch directory
+    //   (process.scratch, and by default every task on AWS Batch or Google Batch without Fusion) names a
+    //   path in that directory, removed when the task ended; the script then replaces that pepXML's
+    //   FragPipe location by a copy that names this FASTA (pepxml_relocate_database.py). Without the file
+    //   ProteinProphet warns "Cannot find database", writes prot_length 0, confidence nan, no
+    //   percent_coverage and the pepXML's protein descriptions, and still exits 0; the script then fails
+    //   the task
     path(database, stageAs: 'database/*')
 
     output:
@@ -32,6 +39,7 @@ process PHILOSOPHERPROTEINPROPHET {
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     def cmds = proteinProphetCommand(pepxml_files, filelist_paths, proteinprophet_cli, args, task)
+    def db = [database].flatten().first()
     """
     export HOME=\$(pwd)
     mkdir -p ${prefix}
@@ -52,7 +60,16 @@ process PHILOSOPHERPROTEINPROPHET {
     # ';' + the dir (:222), so the separator is ';;' as here, not ':'
     pp_cmd=(${cmds.argv.collect { token -> shellQuote(token) }.join(' ')} "\$PWD"/filelist_proteinprophet.txt)
     printf '%s\\n' "\${pp_cmd[*]}" > ${prefix}/proteinprophet.log
+
+    # A pepXML that names a FASTA path that no longer exists is replaced at its FragPipe location by a
+    # copy that names the staged FASTA (see the database input)
+    pepxml_relocate_database.py "\$PWD"/${shellQuote(db.toString())} ${cmds.filelist.collect { rel -> shellQuote(rel) }.join(' ')} 2>&1 | tee -a ${prefix}/proteinprophet.log
+
     XML_ONLY=1 PATH="\$PATH;;${cmds.philosopher_dir}" "\${pp_cmd[@]}" 2>&1 | tee -a ${prefix}/proteinprophet.log
+    if grep -E 'Cannot find database|Cannot open DB' ${prefix}/proteinprophet.log >&2; then
+        echo "ERROR: ProteinProphet did not open the FASTA the pepXMLs name (warnings above, from ${prefix}/proteinprophet.log)" >&2
+        exit 1
+    fi
 
     mv ${shellQuote(cmds.output)} ${prefix}/
     rm -rf phi_temp
