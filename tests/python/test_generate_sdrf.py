@@ -130,3 +130,54 @@ class TestModifications(unittest.TestCase):
         self.assertEqual(self.mod_columns("", "Oxidation (M)"), ["", "NT=Oxidation (M);MT=variable"])
         self.assertEqual(self.mod_columns("", ""), ["", ""])
         self.assertEqual(self.mod_columns(None, " , "), ["", ""])
+
+
+class TestReplicate(unittest.TestCase):
+    """characteristics[biological replicate]: the samplesheet bioreplicate, else one number per sample."""
+
+    def replicates(self, samplesheet):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return [r["characteristics[biological replicate]"] for r in csv.DictReader(fh, delimiter="\t")]
+
+    def test_fractions_of_one_sample_share_its_replicate(self):
+        sheet = "sample,spectra,condition,fraction\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\nB,b1.mzML,ctrl,1\nB,b2.mzML,ctrl,2\n"
+        self.assertEqual(self.replicates(sheet), ["1", "1", "2", "2"])
+
+    def test_one_row_per_sample_counts_samples_within_each_condition(self):
+        sheet = "sample,spectra,condition\nA,a.mzML,ctrl\nB,b.mzML,ctrl\nC,c.mzML,trt\n"
+        self.assertEqual(self.replicates(sheet), ["1", "2", "1"])
+
+    def test_no_condition_or_bioreplicate_column_counts_samples(self):
+        self.assertEqual(self.replicates("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["1", "2"])
+
+    def test_given_bioreplicate_is_written_as_an_integer(self):
+        sheet = "sample,spectra,condition,bioreplicate\nA,a.mzML,ctrl,3\nB,b.mzML,trt,01\n"
+        self.assertEqual(self.replicates(sheet), ["3", "1"])
+
+    def test_blank_samples_are_numbered_after_the_largest_given_value_of_their_condition(self):
+        sheet = (
+            "sample,spectra,condition,bioreplicate\n"
+            "A,a.mzML,ctrl,2\nB,b.mzML,ctrl,\nC,c.mzML,ctrl,\nD,d.mzML,trt,\n"
+        )
+        self.assertEqual(self.replicates(sheet), ["2", "3", "4", "1"])
+
+    def test_zero_is_a_given_value(self):
+        sheet = "sample,spectra,condition,bioreplicate\nA,a.mzML,ctrl,0\nB,b.mzML,ctrl,\n"
+        self.assertEqual(self.replicates(sheet), ["0", "1"])
+
+    def test_blank_row_takes_the_value_its_sample_gives(self):
+        sheet = (
+            "sample,spectra,condition,fraction,bioreplicate\n"
+            "A,a1.mzML,ctrl,1,5\nA,a2.mzML,ctrl,2,\nB,b1.mzML,ctrl,1,\n"
+        )
+        self.assertEqual(self.replicates(sheet), ["5", "5", "6"])
+
+    def test_rows_of_one_sample_keep_their_own_given_values(self):
+        # FragPipe bioreplicate is per LC-MS file
+        sheet = "sample,spectra,condition,bioreplicate\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\n"
+        self.assertEqual(self.replicates(sheet), ["1", "2"])

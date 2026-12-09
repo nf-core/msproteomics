@@ -123,16 +123,46 @@ def format_modifications(mod_string, mod_type):
     return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
+def given_bioreplicate(row):
+    """The row's samplesheet bioreplicate as an integer string, or None when the cell is blank or absent."""
+    cell = (row.get("bioreplicate") or "").strip()
+    if not cell:
+        return None
+    try:
+        return str(int(cell))
+    except ValueError:
+        print(f"ERROR: bioreplicate must be an integer, got '{cell}' (sample {row['sample']})", file=sys.stderr)
+        sys.exit(1)
+
+
 def assign_replicates(rows):
     """
-    Auto-assign biological replicate numbers within each condition group.
-    Numbers sequentially within each condition group.
+    Set each row's biological replicate (row["_replicate"]).
+
+    A row with a samplesheet bioreplicate keeps it. A blank row takes the bioreplicate its sample's
+    other rows give when they give one value; otherwise the sample gets one number for all its blank
+    rows (its fractions), counted within its condition after the largest bioreplicate given there.
     """
-    counters = defaultdict(int)
+    sample_values = defaultdict(set)
+    counters = {}
     for row in rows:
-        condition = row.get("condition", "")
-        counters[condition] += 1
-        row["_replicate"] = str(counters[condition])
+        value = given_bioreplicate(row)
+        if value is not None:
+            sample_values[row["sample"]].add(value)
+            condition = row.get("condition", "")
+            counters[condition] = max(counters.get(condition, 0), int(value))
+    numbers = {}
+    for row in rows:
+        value = given_bioreplicate(row)
+        if value is None and len(sample_values[row["sample"]]) == 1:
+            value = next(iter(sample_values[row["sample"]]))
+        if value is None:
+            condition = row.get("condition", "")
+            if (condition, row["sample"]) not in numbers:
+                counters[condition] = counters.get(condition, 0) + 1
+                numbers[(condition, row["sample"])] = str(counters[condition])
+            value = numbers[(condition, row["sample"])]
+        row["_replicate"] = value
 
 
 def generate_sdrf(input_csv, params, output_path, database):
@@ -161,7 +191,7 @@ def generate_sdrf(input_csv, params, output_path, database):
         print(f"ERROR: Missing required columns: {missing}", file=sys.stderr)
         sys.exit(1)
 
-    # Auto-assign replicates if not provided
+    # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
     assign_replicates(rows)
 
     # Extract experiment params
