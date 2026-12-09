@@ -77,8 +77,8 @@ Example samplesheet (DIA or DDA LFQ, one group per biological replicate):
 sample,spectra,condition,label,fraction,experiment,bioreplicate
 Sample_A1,/data/raw/A1.raw,control,,,control,1
 Sample_A2,/data/raw/A2.raw,control,,,control,2
-Sample_B1,/data/raw/B1.raw,treated,,,treated,1
-Sample_B2,/data/raw/B2.raw,treated,,,treated,2
+Sample_B1,/data/raw/B1.raw,treated,,,treated,3
+Sample_B2,/data/raw/B2.raw,treated,,,treated,4
 ```
 
 For TMT, one plex is one FragPipe group, so give every file of a plex the same `experiment` (and the same `bioreplicate`, or leave it blank).
