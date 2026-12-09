@@ -149,15 +149,19 @@
                 "fixed_mods": {
                     "type": "string",
                     "description": "Fixed modifications in Unimod name format, e.g. 'Carbamidomethyl (C)'.",
-                    "help_text": "DIA-NN --fixed-mod flag. Leave empty for no fixed modifications. Format: 'Name (Site)' using Unimod modification names. See https://www.unimod.org/modifications_list.php for valid names.",
-                    "fa_icon": "fas fa-lock"
+                    "help_text": "DIA-NN --fixed-mod flag. Leave empty for no fixed modifications. Format: 'Name (Site)' using Unimod modification names. See https://www.unimod.org/modifications_list.php for valid names. Separate several modifications with commas, one residue per entry.",
+                    "fa_icon": "fas fa-lock",
+                    "pattern": "^[^;]*$",
+                    "errorMessage": "Separate modifications with commas, not ';' (e.g. 'Oxidation (M),Phospho (S)')"
                 },
                 "variable_mods": {
                     "type": "string",
                     "default": "Oxidation (M)",
                     "description": "Variable modifications in Unimod name format, e.g. 'Oxidation (M)'.",
                     "help_text": "DIA-NN --var-mod flag. Default is Oxidation of Methionine. Format: 'Name (Site)' using Unimod modification names. See https://www.unimod.org/modifications_list.php for valid names. Separate several modifications with commas, one residue per entry. Common examples: 'Oxidation (M)', 'Acetyl (Protein N-term)', 'Oxidation (M),Phospho (S),Phospho (T),Phospho (Y)'.",
-                    "fa_icon": "fas fa-unlock"
+                    "fa_icon": "fas fa-unlock",
+                    "pattern": "^[^;]*$",
+                    "errorMessage": "Separate modifications with commas, not ';' (e.g. 'Oxidation (M),Phospho (S)')"
                 },
                 "max_mods": {
                     "type": "integer",

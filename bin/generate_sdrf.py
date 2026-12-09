@@ -119,7 +119,7 @@ def format_modifications(mod_string, mod_type):
     Returns:
         List of cells, one per modification; [""] (one empty column) if no mods.
     """
-    mods = [m.strip() for m in re.split(r"[,;]", mod_string or "") if m.strip()]
+    mods = [m.strip() for m in (mod_string or "").split(",") if m.strip()]
     return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
