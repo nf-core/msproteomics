@@ -147,6 +147,15 @@ get_missing_in_condition <- function(processedData) {
         return(p)
     }
 
+#' Read the MSstats input table, with the Condition column as text
+#'
+#' @param csv_input path of the MSstats input CSV
+#'
+#' @return data.frame of the input; Condition keeps names such as T, F or 01 as written
+read_msstats_input <- function(csv_input) {
+    return(read.csv(csv_input, colClasses = c(Condition = "character")))
+}
+
 ### End Function Sections
 
 char_to_boolean <- c("true"=TRUE, "false"=FALSE)
@@ -191,7 +200,7 @@ contrast_str <- args[2]
 control_str <- args[3]
 
 # read dataframe into MSstats
-data <- read.csv(csv_input)
+data <- read_msstats_input(csv_input)
 
 # Check for sufficient data before processing
 n_runs <- length(unique(data$Run))
