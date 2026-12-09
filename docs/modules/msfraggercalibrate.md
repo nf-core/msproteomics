@@ -35,6 +35,7 @@ It runs MSFragger `--split1` against the sorted full FASTA, then `parse_calibrat
 | ext.java_xmx                         | (auto)         | Override Java heap size                                               |
 | ext.agree_fragpipe_license_agreement | (required)     | Must be `true` to run                                                 |
 | ext.fragpipe_tools_dir               | (default path) | Override FragPipe tools directory                                     |
+| ext.threads                          | task.cpus      | MSFragger `num_threads`; the task's cpus can be fewer                 |
 
 ## Container
 

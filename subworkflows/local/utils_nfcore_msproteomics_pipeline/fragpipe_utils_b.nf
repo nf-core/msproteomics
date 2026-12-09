@@ -4,7 +4,7 @@
  * Pure functions, no I/O; unit tests in tests/fragpipe_utils_b.nf.test.
  */
 
-include { expandJarTokens; fragpipeTools } from './fragpipe_utils_a'
+include { expandJarTokens; fragpipeThreads; fragpipeTools } from './fragpipe_utils_a'
 
 /**
  * Single-quote one token for bash; a fragpipeJarTokens token (a jar the task finds) becomes its
@@ -665,7 +665,7 @@ def taskFileCommand(name, text) {
  * @param config_text Property block from the workflow parser
  * @param fasta_name Staged protein database name
  * @param annotation_file Staged custom annotation file (annotation/<name>), [] when annotation_file is a keyword; fills @ANNOTATION_FILE@
- * @param task Task (cpus, ext.fragpipe_tools_dir)
+ * @param task Task (cpus or ext.threads, ext.fragpipe_tools_dir)
  * @return Map: config (text), config_arg (the config path element with its literal double quotes, CmdPtmshepherd.java:163), glyco_files (definition files to check), class_path, thermo_dir, version, fragpipe_version
  */
 def ptmShepherdCommands(datasets, config_text, fasta_name, annotation_file, task) {
@@ -674,7 +674,7 @@ def ptmShepherdCommands(datasets, config_text, fasta_name, annotation_file, task
     if (config_text.toString().contains('@ANNOTATION_FILE@') != !annotation.isEmpty()) {
         error("PTMSHEPHERD: the config's @ANNOTATION_FILE@ token and the staged annotation file disagree (${annotation})")
     }
-    def properties = config_text.toString().replace('@THREADS@', "${task.cpus}").replace('@TOOLS_DIR@', tools.argv_tools_dir)
+    def properties = config_text.toString().replace('@THREADS@', "${fragpipeThreads(task)}").replace('@TOOLS_DIR@', tools.argv_tools_dir)
         .replace('@ANNOTATION_FILE@', annotation ? "{TASK_DIR}/${annotation[0]}" : '')
     def rows = datasets.collect { item -> [item[0].toString(), item[1].toString()] }
     def config = "database = {TASK_DIR}/${fasta_name}\n" +
@@ -724,7 +724,7 @@ def taskDirArg(token) {
  * @param filelist LC-MS file names O-Pair reads (staged in spectra/)
  * @param argv Parser argv with @TOOLS_DIR@, @THREADS@, @FILELIST@, @PSM@, @OUTDIR@, @OXONIUM_FILE@
  * @param oxonium_file Staged user oxonium ion definitions file (oxonium/<name>) for @OXONIUM_FILE@, [] when the argv has none
- * @param task Task (cpus, ext.fragpipe_tools_dir)
+ * @param task Task (cpus or ext.threads, ext.fragpipe_tools_dir)
  * @return Map: filelist (text), spectra names, argv, tool_files to check, dll, fragpipe_version
  */
 def opairCommands(group, filelist, argv, oxonium_file, task) {
@@ -737,7 +737,7 @@ def opairCommands(group, filelist, argv, oxonium_file, task) {
     def group_dir = "{TASK_DIR}/${group}"
     def argv_tools_dir = tools.argv_tools_dir
     def filled = [argv].flatten().collect { token ->
-        token.toString().replace('@TOOLS_DIR@', argv_tools_dir).replace('@THREADS@', "${task.cpus}")
+        token.toString().replace('@TOOLS_DIR@', argv_tools_dir).replace('@THREADS@', "${fragpipeThreads(task)}")
             .replace('@FILELIST@', "${group_dir}/filelist_opair.txt").replace('@PSM@', "${group_dir}/psm.tsv").replace('@OUTDIR@', group_dir)
             .replace('@OXONIUM_FILE@', oxonium ? "{TASK_DIR}/${oxonium[0]}" : '')
     }

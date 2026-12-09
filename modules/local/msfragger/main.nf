@@ -14,7 +14,7 @@
  *   - license_agreement: I_AGREE_FRAGPIPE_LICENSE_AGREEMENT
  *   - versions_msfragger / versions_fragpipe: versions (topic: versions)
  */
-include { fragpipeJavaMemGb; msfraggerPartialArgs; fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; setFragpipeParamValues; shellArgs; msfraggerStubFiles; msfraggerTrailingArgv; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
+include { fragpipeJavaMemGb; msfraggerPartialArgs; fragpipeThreads; fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; setFragpipeParamValues; shellArgs; msfraggerStubFiles; msfraggerTrailingArgv; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
 
 process MSFRAGGER {
     tag "${meta.id}"
@@ -73,7 +73,7 @@ process MSFRAGGER {
     def spectra = mzml_files instanceof List ? mzml_files : [mzml_files]
     // FragPipe fills database_name and num_threads from its run inputs (CmdMsfragger.java:441,
     // TabMsfragger.java:1657), in place, so the file keeps FragPipe's layout (Props.java:240-273)
-    def fragger_params = setFragpipeParamValues(params_text, [database_name: "{TASK_DIR}/${fasta}", num_threads: task.cpus])
+    def fragger_params = setFragpipeParamValues(params_text, [database_name: "{TASK_DIR}/${fasta}", num_threads: fragpipeThreads(task)])
     // argv as CmdMsfragger.java:516-560: java -jar -Dfile.encoding=UTF-8 -Xmx<ram>G <jar> <params> [--license <file>] <lcms files>;
     // MSFragger finds ext/thermo and ext/bruker next to its jar, FragPipe passes no -Dlibs.* (CmdMsfragger.java:390-403).
     // The license is the one FragPipe finds in <tools>/.. (FragpipeLocations.locateLicense); the log shows <license>.

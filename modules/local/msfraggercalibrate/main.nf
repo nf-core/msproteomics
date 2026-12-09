@@ -20,7 +20,7 @@
  *   - log: MSFragger console output (msfragger_calibrate.log)
  *   - versions: Software versions
  */
-include { fragpipeJavaMemGb; fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; setFragpipeParamValues; shellArgs; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
+include { fragpipeJavaMemGb; fragpipeThreads; fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; setFragpipeParamValues; shellArgs; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
 
 process MSFRAGGERCALIBRATE {
     tag "${meta.id}"
@@ -56,7 +56,7 @@ process MSFRAGGERCALIBRATE {
     def agreement = requireFragpipeLicenseAgreement(task)
     def spectra_files = spectra instanceof List ? spectra : [spectra]
     // The search params pointing at the sorted FASTA (msfragger_pep_split.py:499-501), values replaced in place
-    def calibrate_params = setFragpipeParamValues(params_text, [database_name: "{TASK_DIR}/${fasta}", num_threads: task.cpus])
+    def calibrate_params = setFragpipeParamValues(params_text, [database_name: "{TASK_DIR}/${fasta}", num_threads: fragpipeThreads(task)])
     // argv as msfragger_pep_split.py:502: msfragger_cmd + [params, --license <file>, --split1, files]
     // (msfragger_cmd = "java -jar -Dfile.encoding=UTF-8 -Xmx<ram>G <jar>", CmdMsfragger.java:516-528).
     // MSFragger finds ext/thermo and ext/bruker next to its jar; FragPipe passes no -Dlibs.* (msfragger_pep_split.py:502).

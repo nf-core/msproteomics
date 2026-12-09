@@ -26,7 +26,7 @@
  *   - uncalibrated_mzml: MSFragger's <stem>_uncalibrated.mzML of each .raw / .d input (none for mzML input)
  *   - versions:          Software versions
  */
-include { checkHeadlessRows; fragpipeTools; headlessLayout; headlessStagingLines; headlessWorkflowText; writeTextFile } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
+include { checkHeadlessRows; fragpipeThreads; fragpipeTools; headlessLayout; headlessStagingLines; headlessWorkflowText; writeTextFile } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
 
 process FRAGPIPEHEADLESS {
     tag "fragpipe_headless"
@@ -95,7 +95,7 @@ ${headlessStagingLines(raw_files, layout)}
         --workflow run.workflow \\
         --manifest manifest.fp-manifest \\
         --workdir \$(pwd)/results \\
-        --threads ${task.cpus} \\
+        --threads ${fragpipeThreads(task)} \\
         --ram ${mem_gb} \\
         --config-tools-folder ${tools.tools_dir} ${args}
 

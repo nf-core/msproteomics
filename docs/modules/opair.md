@@ -34,6 +34,7 @@ O-Pair is part of the FragPipe glycoproteomics suite and runs as a .NET applicat
 | ---------------------- | -------------- | -------------------------------------------------------------------------------- |
 | ext.args               | ''             | Additional CLI arguments appended to `dotnet CMD.dll` after positional arguments |
 | ext.fragpipe_tools_dir | (default path) | Override FragPipe tools directory                                                |
+| ext.threads            | task.cpus      | O-Pair thread count (the argv's `@THREADS@`); the task's cpus can be fewer       |
 
 ## Container
 

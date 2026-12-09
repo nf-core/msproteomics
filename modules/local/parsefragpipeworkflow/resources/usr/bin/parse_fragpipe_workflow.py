@@ -3602,7 +3602,7 @@ def check_glyco_hard_stops(all_params: Dict[str, Dict[str, str]]) -> None:
 
 # Runtime values the modules fill into the argv lists below (the parser does not know them).
 TOOLS_DIR_TOKEN = "@TOOLS_DIR@"  # task.ext.fragpipe_tools_dir (FragpipeLocations.getDirTools())
-THREADS_TOKEN = "@THREADS@"  # task.cpus (FragPipe --threads)
+THREADS_TOKEN = "@THREADS@"  # the thread count the module fills in (FragPipe --threads)
 PSM_TOKEN = "@PSM@"  # <group dir>/psm.tsv (group.outputDir(workdir).resolve("psm.tsv"))
 OUTDIR_TOKEN = "@OUTDIR@"  # <group dir>
 FILELIST_TOKEN = "@FILELIST@"  # <group dir>/filelist_opair.txt

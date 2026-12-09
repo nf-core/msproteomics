@@ -274,7 +274,7 @@ In `--fragpipe_mode pipeline`, `--msfragger_search` sets how the MSFRAGGER tasks
 - MSFragger writes one pepXML, PIN and score histogram for each file.
   The pipeline gives each file its own outputs, so the later steps get the same per-file inputs as in `per_file` mode.
 - The task gets the resources of the `FRAGPIPEHEADLESS` task (90 CPUs and 760 GB by default).
-  Thus `num_threads` (`task.cpus`) and `-Xmx` (0.9 x `task.memory`, as `--ram` of the headless run) are the values of a headless FragPipe run with the same configuration.
+  Thus `num_threads` (`ext.threads`, else `task.cpus`, as `--threads` of the headless run) and `-Xmx` (0.9 x `task.memory`, as `--ram` of the headless run) are the values of a headless FragPipe run with the same configuration.
 - The results of a joint task are in `msfragger/<params set>/` (for example `msfragger/fragger/`), not in `msfragger/<file>/`.
 - The console log of a joint task is one log for each command, as in FragPipe.
 - With a split database (`msfragger.misc.slice-db` > 1), FragPipe gives `msfragger_pep_split.py` the same files (`CmdMsfragger.java:557-631`), and `joint` runs its steps on all files of a params set:

@@ -1829,4 +1829,56 @@ nextflow_function {
             )
         }
     }
+
+    // ext.threads sets the tool's thread count apart from the task's cpus
+    test("fragpipeThreads - ext.threads, else the task cpus") {
+        function "fragpipeThreads"
+        when {
+            function {
+                """
+                input[0] = [ cpus: 8, ext: [threads: 48] ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 48 }
+            )
+        }
+    }
+
+    test("fragpipeThreads - the task cpus without ext.threads") {
+        function "fragpipeThreads"
+        when {
+            function {
+                """
+                input[0] = [ cpus: 8, ext: [:] ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 8 }
+            )
+        }
+    }
+
+    test("fragpipeThreads - an ext.threads that is not a positive integer fails") {
+        function "fragpipeThreads"
+        when {
+            function {
+                """
+                input[0] = [ cpus: 8, ext: [threads: 0] ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert !function.success },
+                { assert (function.stdout + function.stderr).any { l -> l.contains('fragpipeThreads: task.ext.threads must be a positive integer') } }
+            )
+        }
+    }
 }

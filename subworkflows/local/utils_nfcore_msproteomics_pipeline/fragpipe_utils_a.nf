@@ -10,6 +10,24 @@
 */
 
 /**
+ * Thread count of a FragPipe tool: task.ext.threads when the process config sets it, else task.cpus. With
+ * ext.threads a task can ask for fewer cores (cpus) than the thread count the tool runs with.
+ *
+ * @param task Task whose ext.threads, when set, is a positive integer
+ * @return the thread count (Integer)
+ */
+def fragpipeThreads(task) {
+    def threads = task.ext.threads
+    if (threads == null) {
+        return task.cpus as Integer
+    }
+    if (!(threads.toString() ==~ /[1-9][0-9]*/)) {
+        error("fragpipeThreads: task.ext.threads must be a positive integer, got '${threads}'")
+    }
+    return threads.toString() as Integer
+}
+
+/**
  * Paths of the FragPipe 24.0 tools under a FragPipe tools directory.
  *
  * The names are the ones the FragPipe 24.0 release runs (the argv of the golden FragPipe runs), under

@@ -29,9 +29,10 @@ Used in the main `msproteomics.nf` workflow as an alternative to the modular FRA
 
 ## Parameters
 
-| Parameter | Default            | Description                                                      |
-| --------- | ------------------ | ---------------------------------------------------------------- |
-| (memory)  | 90% of task.memory | Java heap size computed automatically from allocated task memory |
+| Parameter   | Default            | Description                                                      |
+| ----------- | ------------------ | ---------------------------------------------------------------- |
+| (memory)    | 90% of task.memory | Java heap size computed automatically from allocated task memory |
+| ext.threads | task.cpus          | FragPipe `--threads`; the task's cpus can be fewer               |
 
 ## Container
 

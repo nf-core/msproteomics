@@ -40,6 +40,7 @@ This module supports both params-file mode (FragPipe calling convention) and CLI
 | ext.args                             | ''         | Additional CLI arguments appended to the MSFragger Java command |
 | ext.java_xmx                         | (auto)     | Override Java heap size                                         |
 | ext.agree_fragpipe_license_agreement | (required) | Must be `true` to run                                           |
+| ext.threads                          | task.cpus  | MSFragger `num_threads`; the task's cpus can be fewer           |
 
 ## Container
 

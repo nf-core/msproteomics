@@ -44,6 +44,7 @@ Used within the FRAGPIPE_QUANT subworkflow and the TMT Label Check workflow for 
 | ext.prefix                           | meta.id         | Override for the output directory name                         |
 | ext.fragpipe_tools_dir               | (auto-detected) | Override for the FragPipe tools directory path                 |
 | ext.agree_fragpipe_license_agreement | (required)      | Must be `true` or the process exits with an error              |
+| ext.threads                          | task.cpus       | IonQuant `--threads`; the task's cpus can be fewer             |
 
 ## Container
 

@@ -38,6 +38,7 @@ PTM-Shepherd is part of the FragPipe suite and uses multiple JAR dependencies in
 | ---------------------- | -------------- | ------------------------------------------------------------------------------------- |
 | ext.args               | ''             | Additional CLI arguments appended to PTM-Shepherd Java command after config file path |
 | ext.fragpipe_tools_dir | (default path) | Override FragPipe tools directory                                                     |
+| ext.threads            | task.cpus      | PTM-Shepherd `threads` (the config's `@THREADS@`); the task's cpus can be fewer       |
 
 ## Container
 

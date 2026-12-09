@@ -5,7 +5,7 @@
  * CmdIonquant.configure (CmdIonquant.java:178-337); the module stages the group directories the way
  * FragPipe's work dir holds them, writes those files and runs IonQuant.
  */
-include { fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; shellArgs; ionquantRun; ionquantStaging; ionquantFiles; ionquantCollect; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
+include { fragpipeThreads; fragpipeTools; requireFragpipeLicenseAgreement; writeTextFile; shellArgs; ionquantRun; ionquantStaging; ionquantFiles; ionquantCollect; fragpipeJarLines; rawLinkCopies } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_a'
 
 process IONQUANT {
     tag "${meta.id}"
@@ -67,7 +67,7 @@ process IONQUANT {
     def argv = ['java', '-Duser.home={TASK_DIR}', '-Djava.awt.headless=true', "-Xmx${mem}G",
         "-Dlibs.bruker.dir=${tools.bruker_dir}", "-Dlibs.thermo.dir=${tools.thermo_dir}",
         '-cp', "${tools.jfreechart_jar}:${tools.ionquant_jar}", 'ionquant.IonQuant', '--license', tools.license,
-        '--threads', "${task.cpus}"] + run.args + ['--filelist', '{TASK_DIR}/filelist_ionquant.txt'] +
+        '--threads', "${fragpipeThreads(task)}"] + run.args + ['--filelist', '{TASK_DIR}/filelist_ionquant.txt'] +
         (write_modlist ? ['--modlist', '{TASK_DIR}/modmasses_ionquant.txt'] : [])
     """
     ${rawLinkCopies(spec_files)}
