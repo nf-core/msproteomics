@@ -177,6 +177,10 @@ class TestReplicate(unittest.TestCase):
         )
         self.assertEqual(self.replicates(sheet), ["5", "5", "6"])
 
+    def test_blank_condition_row_counts_in_its_sample_condition(self):
+        sheet = "sample,spectra,condition,fraction\nX,x.mzML,ctrl,1\nA,a1.mzML,ctrl,1\nA,a2.mzML,,2\n"
+        self.assertEqual(self.replicates(sheet), ["1", "2", "2"])
+
     def test_rows_of_one_sample_keep_their_own_given_values(self):
         # FragPipe bioreplicate is per LC-MS file
         sheet = "sample,spectra,condition,bioreplicate\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\n"

@@ -142,14 +142,24 @@ def assign_replicates(rows):
     A row with a samplesheet bioreplicate keeps it. A blank row takes the bioreplicate its sample's
     other rows give when they give one value; otherwise the sample gets one number for all its blank
     rows (its fractions), counted within its condition after the largest bioreplicate given there.
+    A blank condition cell is the condition the sample's other rows give, when they give one.
     """
+    sample_conditions = defaultdict(set)
+    for row in rows:
+        if row.get("condition"):
+            sample_conditions[row["sample"]].add(row["condition"])
+
+    def condition_of(row):
+        given = sample_conditions[row["sample"]]
+        return row.get("condition") or (next(iter(given)) if len(given) == 1 else "")
+
     sample_values = defaultdict(set)
     counters = {}
     for row in rows:
         value = given_bioreplicate(row)
         if value is not None:
             sample_values[row["sample"]].add(value)
-            condition = row.get("condition", "")
+            condition = condition_of(row)
             counters[condition] = max(counters.get(condition, 0), int(value))
     numbers = {}
     for row in rows:
@@ -157,7 +167,7 @@ def assign_replicates(rows):
         if value is None and len(sample_values[row["sample"]]) == 1:
             value = next(iter(sample_values[row["sample"]]))
         if value is None:
-            condition = row.get("condition", "")
+            condition = condition_of(row)
             if (condition, row["sample"]) not in numbers:
                 counters[condition] = counters.get(condition, 0) + 1
                 numbers[(condition, row["sample"])] = str(counters[condition])
