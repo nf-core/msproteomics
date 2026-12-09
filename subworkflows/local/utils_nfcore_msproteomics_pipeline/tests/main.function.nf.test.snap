@@ -38,5 +38,25 @@
             "nextflow": "25.10.4"
         },
         "timestamp": "2026-10-06T16:48:06.53337252"
+    },
+    "diannExperimentalDesign - samplesheet bioreplicate and fractions": {
+        "content": [
+            "Fraction_Group\tFraction\tSpectra_Filepath\tLabel\tSample\n1\t1\tctrl_1_f1.mzML\t1\t1\n1\t2\tctrl_1_f2.mzML\t1\t1\n1\t1\ttrt_1_f1.mzML\t1\t2\n1\t2\ttrt_1_f2.mzML\t1\t2\n\nSample\tMSstats_Condition\tMSstats_BioReplicate\n1\tcontrol\t1\n2\ttreated\t1\n"
+        ],
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        },
+        "timestamp": "2026-12-07T16:23:26.415315"
+    },
+    "diannExperimentalDesign - without bioreplicate each sample is its own MSstats BioReplicate": {
+        "content": [
+            "Fraction_Group\tFraction\tSpectra_Filepath\tLabel\tSample\n1\t1\tctrl_1.mzML\t1\t1\n1\t1\tctrl_2.mzML\t1\t2\n1\t1\ttrt_1.mzML\t1\t3\n1\t1\ttrt_2.mzML\t1\t4\n\nSample\tMSstats_Condition\tMSstats_BioReplicate\n1\tcontrol\t1\n2\tcontrol\t2\n3\ttreated\t3\n4\ttreated\t4\n"
+        ],
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        },
+        "timestamp": "2026-12-07T16:23:22.893894"
     }
 }

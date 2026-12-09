@@ -45,7 +45,7 @@
             "bioreplicate": {
                 "type": "integer",
                 "meta": ["bioreplicate"],
-                "description": "FragPipe bioreplicate (InputLcmsFile.replicate, an Integer). When set, the group is <experiment>_<bioreplicate>, or exp_<bioreplicate> when experiment is blank.",
+                "description": "FragPipe bioreplicate (InputLcmsFile.replicate, an Integer). When set, the group is <experiment>_<bioreplicate>, or exp_<bioreplicate> when experiment is blank. In --mode diann, the MSstats BioReplicate, one per sample; a sample left blank gets a number after the largest given value.",
                 "errorMessage": "Bioreplicate must be an integer"
             },
             "data_type": {

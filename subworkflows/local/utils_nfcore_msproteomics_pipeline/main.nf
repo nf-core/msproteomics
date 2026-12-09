@@ -554,6 +554,40 @@ def resolveFragPipeDatabaseChannels(entry, pipeline_params) {
 }
 
 /**
+ * DIA-NN experimental design in the quantms two-section format read by QUANTMSUTILS_DIANN2MZTAB:
+ * file table (Fraction_Group, Fraction, Spectra_Filepath, Label, Sample), an empty line,
+ * then the sample table (Sample, MSstats_Condition, MSstats_BioReplicate).
+ * Spectra_Filepath is the name of the file DIA-NN reads (after FILE_PREPARATION), Sample the sample's number:
+ * diann2mztab reads it as an integer (quantmsutils diann2mztab.py convert_to_mztab: index_ref["study_variable"].astype("int")).
+ * Condition defaults to the sample name (parseSamplesheet). MSstats_BioReplicate (MSstats' BioReplicate) is one value
+ * per sample: the bioreplicate given on any of the sample's rows (two different values stop the run), else a number of
+ * the sample's own after the largest given value (the sample's number when no sample gives one). MSstats takes runs of
+ * one BioReplicate as one subject, so one shared default would make the samples of a condition one subject (and one
+ * subject measured in every condition).
+ *
+ * @param rows List of [meta, file name], sorted by file name
+ * @return Experimental design text
+ */
+def diannExperimentalDesign(rows) {
+    def sample_index = rows.collect { meta, _name -> meta.sample }.unique().withIndex().collectEntries { name, i -> [name, i + 1] }
+    def samples      = sample_index.keySet().toList()
+    def file_lines   = rows.collect { meta, name -> "1\t${meta.fraction}\t${name}\t1\t${sample_index[meta.sample]}" }
+    def given        = samples.collectEntries { sample ->
+        def values = rows.findAll { meta, _name -> meta.sample == sample && meta.bioreplicate != null }.collect { meta, _name -> meta.bioreplicate }.unique()
+        if (values.size() > 1) {
+            error("Sample '${sample}': its samplesheet rows give different bioreplicate values (${values.join(', ')}); give one value per sample")
+        }
+        [sample, values ? values[0] : null]
+    }
+    def blank        = samples.findAll { sample -> given[sample] == null }
+    def largest      = given.values().findAll { value -> value != null }.max() ?: 0
+    def bioreplicate = samples.collectEntries { sample -> [sample, given[sample] != null ? given[sample] : largest + blank.indexOf(sample) + 1] }
+    def sample_lines = rows.collect { meta, _name -> "${sample_index[meta.sample]}\t${meta.condition}\t${bioreplicate[meta.sample]}" }.unique()
+    return ((["Fraction_Group\tFraction\tSpectra_Filepath\tLabel\tSample"] + file_lines + [""] +
+        ["Sample\tMSstats_Condition\tMSstats_BioReplicate"] + sample_lines).join('\n') + '\n')
+}
+
+/**
  * Generate the SDRF bookkeeping JSON from pipeline params.
  *
  * @param pipeline_params Pipeline params map

@@ -74,13 +74,13 @@ SDRF_COLUMNS = [
     "comment[fraction identifier]",
     "comment[cleavage agent details]",
     "comment[instrument]",
-    "comment[modification parameters]",
-    "comment[modification parameters]",
+    "comment[modification parameters]",  # one column per fixed, then per variable modification (MOD_COLUMN)
     "comment[proteomics data acquisition method]",
     "comment[dissociation method]",
     "comment[precursor mass tolerance]",
     "comment[fragment mass tolerance]",
 ]
+MOD_COLUMN = SDRF_COLUMNS.index("comment[modification parameters]")
 
 
 def map_enzyme(enzyme_name):
@@ -104,23 +104,23 @@ def map_acquisition(method):
     return f"NT={method}"
 
 
-def format_modification(mod_string, mod_type):
+def format_modifications(mod_string, mod_type):
     """
-    Format modification string for SDRF.
+    Format --fixed_mods / --variable_mods as SDRF comment[modification parameters] cells.
+
+    SDRF gives each modification its own comment[modification parameters] column, and ';'
+    separates the key=value pairs of one modification, so each modification is one cell.
 
     Args:
-        mod_string: Comma-separated modification names or empty string.
+        mod_string: Comma-separated modification names (the parameters' format, e.g.
+            'Oxidation (M),Phospho (S)'), or empty string / None.
         mod_type: 'fixed' or 'variable'.
 
     Returns:
-        Formatted SDRF modification string, or empty string if no mods.
+        List of cells, one per modification; [""] (one empty column) if no mods.
     """
-    if not mod_string or mod_string.strip() == "":
-        return ""
-    mods = [m.strip() for m in mod_string.split(";") if m.strip()]
-    if not mods:
-        return ""
-    return ";".join(f"NT={m};MT={mod_type}" for m in mods)
+    mods = [m.strip() for m in re.split(r"[,;]", mod_string or "") if m.strip()]
+    return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
 def assign_replicates(rows):
@@ -176,20 +176,21 @@ def generate_sdrf(input_csv, params, output_path, database):
     fragment_tol = params.get("fragment_mass_tolerance", "20 ppm")
     dissociation = params.get("dissociation_method", "HCD")
 
-    # Format modifications
-    fixed_mod_str = format_modification(fixed_mods, "fixed")
-    variable_mod_str = format_modification(variable_mods, "variable")
+    # Format modifications: one column each, at least one fixed and one variable column
+    mod_cells = format_modifications(fixed_mods, "fixed") + format_modifications(variable_mods, "variable")
+    header = SDRF_COLUMNS[:MOD_COLUMN] + ["comment[modification parameters]"] * len(mod_cells) + SDRF_COLUMNS[MOD_COLUMN + 1:]
 
     # Write SDRF
     with open(output_path, "w", newline="") as f:
         writer = csv.writer(f, delimiter="\t")
-        writer.writerow(SDRF_COLUMNS)
+        writer.writerow(header)
 
         for row in rows:
             sample = row["sample"]
             filepath = row["spectra"]
             label = row.get("label", "")
-            fraction = row.get("fraction", "1")
+            # a blank cell is fraction 1, as in parseSamplesheet (the row's meta.fraction)
+            fraction = (row.get("fraction") or "").strip() or "1"
             replicate = row.get("_replicate", "1")
 
             # Determine label
@@ -214,8 +215,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 fraction,                                       # comment[fraction identifier]
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
-                fixed_mod_str,                                  # comment[modification parameters]
-                variable_mod_str,                               # comment[modification parameters]
+                *mod_cells,                                     # comment[modification parameters] (each)
                 map_acquisition(acquisition),                   # comment[proteomics data acquisition method]
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]

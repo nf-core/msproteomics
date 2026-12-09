@@ -4,7 +4,7 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 
-include { generateSdrfBookkeeping; resolveProteome; resolveOrganism; resolveDatabase; resolveDiannSpeclib } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline'
+include { generateSdrfBookkeeping; resolveProteome; resolveOrganism; resolveDatabase; resolveDiannSpeclib; diannExperimentalDesign } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline'
 
 // SDRF generation (bookkeeping only)
 include { GENERATESDRFFROMSAMPLESHEET } from '../modules/local/generatesdrffromsamplesheet/main'
@@ -69,23 +69,11 @@ workflow MSPROTEOMICS_DIANN {
     // glob: false keeps the query string of a UniProt REST URL (fromPath treats '?' as a glob; nf-core/msproteomics e5ce83c)
     ch_searchdb = channel.fromPath(database, glob: false, checkIfExists: true).map { fasta -> [[id: fasta.baseName], fasta] }
 
-    // Experimental design in the quantms two-section format read by QUANTMSUTILS_DIANN2MZTAB:
-    // file table (Fraction_Group, Fraction, Spectra_Filepath, Label, Sample), an empty line,
-    // then the sample table (Sample, MSstats_Condition, MSstats_BioReplicate).
-    // Spectra_Filepath is the name of the file DIA-NN reads (after FILE_PREPARATION), Sample the sample's number;
-    // condition defaults to the sample name (parseSamplesheet), bioreplicate to 1.
+    // Experimental design in the quantms two-section format read by QUANTMSUTILS_DIANN2MZTAB (diannExperimentalDesign)
     ch_expdesign = FILE_PREPARATION.out.results
         .map { meta, ms_file -> [meta, ms_file.name] }
         .toSortedList { a, b -> a[1] <=> b[1] }
-        .map { rows ->
-            // Sample is the quantms study-variable number (1..n in file order): diann2mztab reads it as an
-            // integer (quantmsutils diann2mztab.py convert_to_mztab: index_ref["study_variable"].astype("int"))
-            def sample_index = rows.collect { meta, _name -> meta.sample }.unique().withIndex().collectEntries { name, i -> [name, i + 1] }
-            def file_lines   = rows.collect { meta, name -> "1\t${meta.fraction}\t${name}\t1\t${sample_index[meta.sample]}" }
-            def sample_lines = rows.collect { meta, _name -> "${sample_index[meta.sample]}\t${meta.condition}\t${meta.bioreplicate ?: 1}" }.unique()
-            ((["Fraction_Group\tFraction\tSpectra_Filepath\tLabel\tSample"] + file_lines + [""] +
-                ["Sample\tMSstats_Condition\tMSstats_BioReplicate"] + sample_lines).join('\n') + '\n')
-        }
+        .map { rows -> diannExperimentalDesign(rows) }
         .collectFile(name: 'experimental_design.tsv')
         .map { expdesign -> [[id: 'experiment'], expdesign] }
 

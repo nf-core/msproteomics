@@ -964,4 +964,143 @@ nextflow_function {
             )
         }
     }
+
+    test("diannExperimentalDesign - without bioreplicate each sample is its own MSstats BioReplicate") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1], 'ctrl_1.mzML'],
+                    [[sample: 'ctrl_2', condition: 'control', fraction: 1], 'ctrl_2.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1], 'trt_1.mzML'],
+                    [[sample: 'trt_2', condition: 'treated', fraction: 1], 'trt_2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t1', '2\tcontrol\t2', '3\ttreated\t3', '4\ttreated\t4'] },
+                { assert snapshot(function.result).match() }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - samplesheet bioreplicate and fractions") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: 1], 'ctrl_1_f1.mzML'],
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 2, bioreplicate: 1], 'ctrl_1_f2.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: 1], 'trt_1_f1.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 2, bioreplicate: 1], 'trt_1_f2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t1', '2\ttreated\t1'] },
+                { assert snapshot(function.result).match() }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - a bioreplicate given on one of a sample's rows applies to all of them") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: 1], 'ctrl_1_a.mzML'],
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: null], 'ctrl_1_b.mzML'],
+                    [[sample: 'ctrl_2', condition: 'control', fraction: 1, bioreplicate: null], 'ctrl_2_a.mzML'],
+                    [[sample: 'ctrl_2', condition: 'control', fraction: 1, bioreplicate: 1], 'ctrl_2_b.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: 1], 'trt_1_a.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: null], 'trt_1_b.mzML'],
+                    [[sample: 'trt_2', condition: 'treated', fraction: 1, bioreplicate: null], 'trt_2_a.mzML'],
+                    [[sample: 'trt_2', condition: 'treated', fraction: 1, bioreplicate: 1], 'trt_2_b.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t1', '2\tcontrol\t1', '3\ttreated\t1', '4\ttreated\t1'] }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - blank samples are numbered after the largest given bioreplicate") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: null], 'ctrl_1.mzML'],
+                    [[sample: 'ctrl_2', condition: 'control', fraction: 1, bioreplicate: null], 'ctrl_2.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: 1], 'trt_1.mzML'],
+                    [[sample: 'trt_2', condition: 'treated', fraction: 1, bioreplicate: 2], 'trt_2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t3', '2\tcontrol\t4', '3\ttreated\t1', '4\ttreated\t2'] }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - a given bioreplicate of 0 is kept") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: 0], 'ctrl_1.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: null], 'trt_1.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t0', '2\ttreated\t1'] }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - two bioreplicates for one sample fail") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: 1], 'ctrl_1_f1.mzML'],
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 2, bioreplicate: 2], 'ctrl_1_f2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains("Sample 'ctrl_1': its samplesheet rows give different bioreplicate values (1, 2)") } }
+            )
+        }
+    }
 }

@@ -71,10 +71,10 @@ parse_contrasts <- function(l, contrast_str, lvls) {
             c <- 1
             for (j in setdiff(1:l, control)) {
                 comparison <- rep(0, l)
-                comparison[i] <- -1
+                comparison[control] <- -1
                 comparison[j] <- 1
                 contrast_mat[c,] <- comparison
-                rownames(contrast_mat)[c] <- paste0(lvls[i], "-", lvls[j])
+                rownames(contrast_mat)[c] <- paste0(lvls[j], "-", lvls[control])
                 c <- c + 1
             }
         }
