@@ -420,6 +420,106 @@ nextflow_function {
         }
     }
 
+    // --mode diann: the experimental design has one condition per sample; a blank cell filled row by row with the
+    // sample name gave a sample two sample-table lines and QUANTMSUTILS_DIANN2MZTAB a pandas MergeError
+    test("parseSamplesheet - per_sample_design: a condition given on one of a sample's rows applies to all of them") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_one_row.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_one_row.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> [row[0].sample, row[0].condition] } == [['ctrl_1', 'control'], ['ctrl_1', 'control'], ['trt_1', 'treated'], ['trt_1', 'treated'], ['solo', 'solo']] },
+                // a given bioreplicate on one row and a blank cell on another is not a conflict (diannExperimentalDesign applies it to all)
+                { assert function.result.collect { row -> row[0].bioreplicate } == [0, null, null, null, null] }
+            )
+        }
+    }
+
+    test("parseSamplesheet - without per_sample_design a blank condition is the row's sample name") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_one_row.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_one_row.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = false
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].condition } == ['control', 'ctrl_1', 'trt_1', 'treated', 'solo'] }
+            )
+        }
+    }
+
+    test("parseSamplesheet - per_sample_design: two conditions for one sample fail") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_conflict.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_conflict.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains("Sample 'ctrl_1': its samplesheet rows give different condition values (control, treated)") } : (function.stdout + function.stderr).join('\n') }
+            )
+        }
+    }
+
+    // the check diannExperimentalDesign also makes, here before any file is converted
+    test("parseSamplesheet - per_sample_design: two bioreplicates for one sample fail") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_bioreplicate_conflict.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_bioreplicate_conflict.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains("Sample 'ctrl_1': its samplesheet rows give different bioreplicate values (1, 2)") } : (function.stdout + function.stderr).join('\n') }
+            )
+        }
+    }
+
     test("uniqueSpectraFiles - keeps the data type and fails when rows of one file disagree on it") {
         function "uniqueSpectraFiles"
         when {

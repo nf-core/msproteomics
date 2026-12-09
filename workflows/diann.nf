@@ -30,8 +30,9 @@ include { parseSamplesheet       } from '../subworkflows/local/utils_nfcore_mspr
 workflow MSPROTEOMICS_DIANN {
 
     main:
-    // DIA-NN runs, so FragPipe's getGroup() rule puts every file in the single group "".
-    ch_input = channel.fromList(parseSamplesheet(params.input, "${projectDir}/assets/schema_input.json", true))
+    // DIA-NN runs, so FragPipe's getGroup() rule puts every file in the single group "". One condition and one
+    // bioreplicate per sample (the experimental design's sample table), checked here before any file is converted.
+    ch_input = channel.fromList(parseSamplesheet(params.input, "${projectDir}/assets/schema_input.json", true, true))
 
     // iProteome (--proteome): fasta and hosted DIA-NN library; --database / --diann_speclib win
     def proteome = resolveProteome(params)

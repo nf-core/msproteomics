@@ -557,26 +557,50 @@ def groupResultsDir(files) {
  * [meta, spectra] item per samplesheet row. Blank optional cells (nf-schema
  * returns []) become null. meta.group follows FragPipe's getGroup() rule.
  *
+ * A blank condition is the sample's name. With per_sample_design (--mode diann, where the experimental design has
+ * one condition and one MSstats BioReplicate per sample), a condition given on any of a sample's rows applies to
+ * all of them, and rows of one sample that give two different condition or bioreplicate values stop the run here,
+ * before any file is converted. Filled row by row, a DIA sample with a condition on one row and a blank cell on
+ * another had two conditions, so two lines in the design's sample table, and QUANTMSUTILS_DIANN2MZTAB failed with
+ * a pandas MergeError (quantms-utils diann2mztab.py joins that table on Run with validate="many_to_one").
+ *
  * @param input Samplesheet path (params.input)
  * @param schema Path to assets/schema_input.json
  * @param speclib_or_diann true when SpecLibGen or DIA-NN runs (see fragpipeGroup)
+ * @param per_sample_design true in --mode diann: one condition and one bioreplicate per sample
  * @return List of [meta, spectra] per samplesheet row
  */
-def parseSamplesheet(input, schema, speclib_or_diann) {
-    return samplesheetToList(input, schema).collect { row ->
-        def cells = row[0].collectEntries { key, value -> [key, value == [] ? null : value] }
+def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false) {
+    def rows = samplesheetToList(input, schema).collect { row ->
+        [row[0].collectEntries { key, value -> [key, value == [] ? null : value] }, row[1]]
+    }
+    def given_condition = [:]
+    if (per_sample_design) {
+        rows.collect { cells, _spectra -> cells.sample }.unique().each { sample ->
+            def sample_cells = rows.findAll { cells, _spectra -> cells.sample == sample }.collect { cells, _spectra -> cells }
+            ['condition', 'bioreplicate'].each { column ->
+                def values = sample_cells.findAll { cells -> cells[column] != null }.collect { cells -> cells[column] }.unique()
+                if (values.size() > 1) {
+                    error("Sample '${sample}': its samplesheet rows give different ${column} values (${values.join(', ')}); give one value per sample")
+                }
+            }
+            given_condition[sample] = sample_cells.find { cells -> cells.condition != null }?.condition
+        }
+    }
+    return rows.collect { cells, spectra ->
+        def condition = cells.condition != null ? cells.condition : given_condition[cells.sample]
         def meta = [
             id:           cells.fraction ? "${cells.sample}_f${cells.fraction}".toString() : cells.sample,
             sample:       cells.sample,
-            condition:    cells.condition == null ? cells.sample : cells.condition,
+            condition:    condition != null ? condition : cells.sample,
             label:        cells.label,
             fraction:     cells.fraction ? cells.fraction : 1,
             experiment:   cells.experiment,
             bioreplicate: cells.bioreplicate,
             group:        fragpipeGroup(cells.experiment, cells.bioreplicate, speclib_or_diann),
-            data_type:    fragpipeDataType(cells.data_type, row[1])
+            data_type:    fragpipeDataType(cells.data_type, spectra)
         ]
-        [meta, row[1]]
+        [meta, spectra]
     }
 }
 

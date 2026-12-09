@@ -1,0 +1,3 @@
+sample,spectra,condition,bioreplicate
+ctrl_1,${FIXTURES}/spectra/ctrl_1.mzML,control,1
+ctrl_1,${FIXTURES}/spectra/ctrl_2.mzML,control,2

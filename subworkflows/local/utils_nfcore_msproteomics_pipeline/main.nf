@@ -559,11 +559,11 @@ def resolveFragPipeDatabaseChannels(entry, pipeline_params) {
  * then the sample table (Sample, MSstats_Condition, MSstats_BioReplicate).
  * Spectra_Filepath is the name of the file DIA-NN reads (after FILE_PREPARATION), Sample the sample's number:
  * diann2mztab reads it as an integer (quantmsutils diann2mztab.py convert_to_mztab: index_ref["study_variable"].astype("int")).
- * Condition defaults to the sample name (parseSamplesheet). MSstats_BioReplicate (MSstats' BioReplicate) is one value
- * per sample: the bioreplicate given on any of the sample's rows (two different values stop the run), else a number of
- * the sample's own after the largest given value (the sample's number when no sample gives one). MSstats takes runs of
- * one BioReplicate as one subject, so one shared default would make the samples of a condition one subject (and one
- * subject measured in every condition).
+ * Condition is one per sample, the sample name when blank (parseSamplesheet with per_sample_design).
+ * MSstats_BioReplicate (MSstats' BioReplicate) is one value per sample: the bioreplicate given on any of the sample's
+ * rows (two different values stop the run), else a number of the sample's own after the largest given value (the
+ * sample's number when no sample gives one). MSstats takes runs of one BioReplicate as one subject, so one shared
+ * default would make the samples of a condition one subject (and one subject measured in every condition).
  *
  * @param rows List of [meta, file name], sorted by file name
  * @return Experimental design text

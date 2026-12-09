@@ -1,0 +1,6 @@
+sample,spectra,condition,bioreplicate
+ctrl_1,${FIXTURES}/spectra/ctrl_1.mzML,control,0
+ctrl_1,${FIXTURES}/spectra/ctrl_2.mzML,,
+trt_1,${FIXTURES}/spectra/trt_1.mzML,,
+trt_1,${FIXTURES}/spectra/trt_2.mzML,treated,
+solo,${FIXTURES}/spectra/plex1.mzML,,

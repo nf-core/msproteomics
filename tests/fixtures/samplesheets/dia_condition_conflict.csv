@@ -1,0 +1,3 @@
+sample,spectra,condition
+ctrl_1,${FIXTURES}/spectra/ctrl_1.mzML,control
+ctrl_1,${FIXTURES}/spectra/ctrl_2.mzML,treated
