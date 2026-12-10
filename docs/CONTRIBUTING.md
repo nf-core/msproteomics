@@ -172,6 +172,7 @@ If you write a local module, specify a default set of resource requirements for 
 
 Sensible defaults for process resource requirements (CPUs, memory, time) should be defined in `conf/base.config`.
 Specify these with generic `withLabel:` selectors, so they can be shared across multiple processes and steps of the pipeline.
+The FragPipe workflow processes are the exception: each has its own default cpus and memory in `conf/base.config`, set with a selector on the fully qualified process name (`withName: '.*:(...)'`).
 
 nf-core provides a set of standard labels that you should follow where possible, as seen in the [nf-core pipeline template](https://github.com/nf-core/tools/blob/main/nf_core/pipeline-template/conf/base.config).
 These labels define resource defaults for single-core processes, modules that require a GPU, and different levels of multi-core configurations with increasing memory requirements.

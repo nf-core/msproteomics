@@ -277,13 +277,13 @@ In `--fragpipe_mode pipeline`, `--msfragger_search` sets how the MSFRAGGER tasks
 - `--no-ptm-score-in-pin` goes on a command when one of its files asks for it (`CmdMsfragger.java:586-629`).
 - MSFragger writes one pepXML, PIN and score histogram for each file.
   The pipeline gives each file its own outputs, so the later steps get the same per-file inputs as in `per_file` mode.
-- The task gets the resources of the `FRAGPIPEHEADLESS` task (90 CPUs and 760 GB by default).
+- The task gets the default cpus and memory of the `FRAGPIPEHEADLESS` task (32 CPUs and 238 GB, `conf/base.config`).
   Thus `num_threads` (`task.cpus`) and `-Xmx` (0.9 x `task.memory`, as `--ram` of the headless run) are the values of a headless FragPipe run with the same configuration.
 - The results of a joint task are in `msfragger/<params set>/` (for example `msfragger/fragger/`), not in `msfragger/<file>/`.
 - The console log of a joint task is one log for each command, as in FragPipe.
 - With a split database (`msfragger.misc.slice-db` > 1), FragPipe gives `msfragger_pep_split.py` the same files (`CmdMsfragger.java:557-631`), and `joint` runs its steps on all files of a params set:
   one `--split1` calibration (`MSFRAGGERCALIBRATE`, `msfragger_pep_split.py:502`), one set of optimized values for all files (`MSFRAGGERAPPLYCALIBRATION`, `:524-611`), one search of all files for each database chunk (`MSFRAGGER`, `:146-153`), and one `--generate_expect_functions` call over the histograms of all files before the merge of each file (`MERGESPLITSEARCH`, `:114`, `:488-496`).
-  These tasks get the resources of the `FRAGPIPEHEADLESS` task too.
+  `MSFRAGGERCALIBRATE` and `MSFRAGGER` get the default cpus and memory of the `FRAGPIPEHEADLESS` task too; `MSFRAGGERAPPLYCALIBRATION` and `MERGESPLITSEARCH` get 2 CPUs and 14 GB.
   The chunk searches run as parallel tasks; the script runs them one after the other.
 
 Limits of `joint`:
@@ -480,6 +480,8 @@ The pipeline's own docker tests run this way (`tests/nextflow.config`).
 ### Resource Requests
 
 To change compute resources for specific processes, see the [nf-core resource tuning documentation](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#customize-process-resources).
+The FragPipe workflow processes get their default cpus and memory in `conf/base.config` from selectors on the fully qualified process name (`withName: '.*:(...)'`).
+A custom config changes them with the same form, for example `process { withName: '.*:FRAGPIPEHEADLESS' { memory = 500.GB } }`; a selector on the bare name (`withName: 'FRAGPIPEHEADLESS'`) is applied before them, so it does not change their cpus or memory.
 
 ### Custom Tool Arguments
 

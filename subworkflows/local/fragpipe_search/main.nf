@@ -376,7 +376,7 @@ workflow FRAGPIPE_SEARCH {
             pin_dirs: items.collect { item -> item[2] }
         }
 
-    // numThreads the parser wrote (workflow.threads / --fragpipe_threads); it sizes the task (conf/modules.config)
+    // numThreads the parser wrote (workflow.threads / --fragpipe_threads): MSBooster's thread count; the task cpus are set apart (conf/base.config)
     // value channel: the MSBooster params are read once and the text reused below
     ch_msbooster_text = ch_msbooster_params.map { f -> f.text }
     ch_msbooster_threads = ch_msbooster_in.msbooster.combine(ch_msbooster_text).map { _meta, _pins, _spectra, text -> msboosterThreads(text) }

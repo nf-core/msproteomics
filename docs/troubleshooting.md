@@ -36,11 +36,13 @@
 
   ```groovy
   process {
-      withName: 'MSFRAGGER' {
+      withName: '.*:MSFRAGGER' {
           memory = '32.GB'
       }
   }
   ```
+
+  The FragPipe workflow processes get their default cpus and memory in `conf/base.config` from selectors on the fully qualified process name (`withName: '.*:(...)'`), so a custom config changes them only with the same form; a selector on the bare name (`withName: 'MSFRAGGER'`) is applied before them, so it does not change their cpus or memory.
 
 - DIA-NN library generation is the most memory-intensive step.
   For large proteomes, allocate 32-64 GB.
