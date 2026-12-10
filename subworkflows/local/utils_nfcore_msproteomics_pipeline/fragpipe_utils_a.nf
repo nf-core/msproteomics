@@ -568,8 +568,9 @@ def writeSubMzmlArgv(lcms_name, lcms_dir, Map meta, prob_threshold, ram_gb, Map 
 
 /**
  * MSBooster's thread count: the numThreads line parse_fragpipe_workflow.py writes into the MSBooster params
- * (workflow.threads / --threads; MSBooster's RT loess output depends on it, CmdMSBooster.java:164). It sizes the
- * MSBOOSTER task and is checked against the params again when the file is rendered (msboosterParamsText).
+ * (workflow.threads / --threads; MSBooster's RT loess output depends on it, CmdMSBooster.java:164). The MSBOOSTER
+ * task cpus are set apart (conf/base.config); numThreads is checked against the params again when the file is
+ * rendered (msboosterParamsText).
  *
  * @param params_text workflow lines (PARSEFRAGPIPEWORKFLOW msbooster.config)
  * @return numThreads as an Integer

@@ -480,6 +480,8 @@ The pipeline's own docker tests run this way (`tests/nextflow.config`).
 ### Resource Requests
 
 To change compute resources for specific processes, see the [nf-core resource tuning documentation](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#customize-process-resources).
+The FragPipe workflow processes get their default cpus and memory in `conf/base.config` from selectors on the fully qualified process name (`withName: '.*:(...)'`).
+A custom config changes them with the same form, for example `process { withName: '.*:FRAGPIPEHEADLESS' { memory = 500.GB } }`; a selector on the bare name (`withName: 'FRAGPIPEHEADLESS'`) is applied before them, so it does not change their cpus or memory.
 
 ### Custom Tool Arguments
 
