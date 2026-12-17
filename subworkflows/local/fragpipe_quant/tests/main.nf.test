@@ -119,7 +119,7 @@ nextflow_workflow {
             new File("${launchDir}/work").eachFileRecurse { f ->
                 if (f.name == '.command.run') {
                     def name = f.readLines().find { line -> line.startsWith('### name:') }
-                    tasks[(name =~ /'([^ ']+)/)[0][1].tokenize(':')[-1]] = f.parentFile.absolutePath
+                    tasks[(name =~ /['"]([^ '"]+)/)[0][1].tokenize(':')[-1]] = f.parentFile.absolutePath
                 }
             }
             // the source path Nextflow stages as <staged> (ln -s / cp -fRL line of .command.run)
@@ -201,7 +201,7 @@ nextflow_workflow {
             new File("${launchDir}/work").eachFileRecurse { f ->
                 if (f.name == '.command.run') {
                     def name = f.readLines().find { line -> line.startsWith('### name:') }
-                    tasks[(name =~ /'([^ ']+)/)[0][1].tokenize(':')[-1]] = f.parentFile.absolutePath
+                    tasks[(name =~ /['"]([^ '"]+)/)[0][1].tokenize(':')[-1]] = f.parentFile.absolutePath
                 }
             }
             def source = { String proc, String staged ->

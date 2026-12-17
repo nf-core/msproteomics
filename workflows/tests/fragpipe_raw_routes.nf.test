@@ -58,7 +58,7 @@ nextflow_pipeline {
                 // MSFragger's own *_calibrated / *_uncalibrated.mzML outputs are not inputs
                 def staged = []
                 new File("${outputDir}/../work").eachFileRecurse(groovy.io.FileType.FILES) { f ->
-                    if (f.name == '.command.run' && f.text =~ /(?m)^### name: '[^']*:(MSFRAGGER|FRAGPIPEHEADLESS) \(/) {
+                    if (f.name == '.command.run' && f.text =~ /(?m)^### name: ['"][^'"]*:(MSFRAGGER|FRAGPIPEHEADLESS) \(/) {
                         [f.parentFile, new File(f.parentFile, 'raw_files')].findAll { dir -> dir.isDirectory() }.each { dir ->
                             dir.listFiles().each { entry ->
                                 if (entry.name ==~ /(?i).+\.(raw|mzml|d)/ && !(entry.name ==~ /.*_(un)?calibrated\.mzML/)) {
