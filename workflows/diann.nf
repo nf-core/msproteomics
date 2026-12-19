@@ -123,7 +123,10 @@ workflow MSPROTEOMICS_DIANN {
             params.msstatslfq_removeFewMeasurements,
             params.msstatslfq_feature_subset_protein,
             params.msstatslfq_quant_summary_method,
-            params.msstats_threshold
+            params.msstats_threshold,
+            params.msstatslfq_normalization,
+            params.msstatslfq_mbimpute,
+            params.msstatslfq_n_top_feature
         )
     }
 

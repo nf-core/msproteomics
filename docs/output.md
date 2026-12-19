@@ -175,7 +175,8 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
 <summary>Output files</summary>
 
 - `msstats/`
-  - `*.csv`: MSstats results (protein-level summaries and the comparisons when contrasts are defined).
+  - `*_protein_level.csv`: run-level protein summaries from MSstats `dataProcess`, tab-separated, one row per protein and run: `LogIntensities` (the log2 abundance that `groupComparison` tests), `GROUP` (condition), `SUBJECT` (BioReplicate), and the run's `NumMeasuredFeature`, `MissingPercentage` and `NumImputedFeature`. Written when the input has at least 2 runs, including a design with one condition.
+  - `*_comparisons.csv`: the `groupComparison` result for each contrast, tab-separated (log2FC, SE, p-value, adjusted p-value and, per condition, the fraction of subjects without a summary); empty with fewer than 2 runs or 2 conditions.
   - `*.pdf`: MSstats plots (when they could be generated).
   - `*.log`: MSstats log.
 
@@ -183,6 +184,7 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
 
 [MSstats](https://www.bioconductor.org/packages/release/bioc/html/MSstats.html) provides statistical analysis for quantitative proteomics experiments.
 It is skipped with `--skip_post_msstats`.
+`--msstatslfq_normalization`, `--msstatslfq_mbimpute` and `--msstatslfq_n_top_feature` set the normalization, the imputation of missing feature intensities and the `topN` feature count of the run-level summaries.
 
 ### IQ
 
