@@ -5,18 +5,21 @@ Protein quantification using the iq R package with MaxLFQ algorithm.
 ## Description
 
 IQ runs the `iq` R package to perform MaxLFQ protein quantification from DIA-NN report output.
-The R template `templates/iq.r` removes rows whose `Genes` field matches a nonempty contaminant pattern.
+The R template `templates/iq.r` removes the rows of every protein group with a member accession that matches a nonempty contaminant pattern.
+It splits `Protein.Group` on `;` and matches the pattern, a regular expression, against each accession, so `^contaminant_` selects accessions that start with the prefix and a group that shares one member with a contaminant is removed as well (as `is_contaminant` in `bin/qpx_export_lib.py`).
+DIA-NN keeps the FASTA accession with its prefix in `Protein.Group` (`contaminant_P20700`, `contaminant_sp|P08238|HS90B_HUMAN`), while `Genes` holds the `GN=` gene name or the first word of the description, so the pattern is not matched there.
+The task log reports how many rows and protein groups the pattern removes.
 It applies the precursor and protein-group thresholds to both run and library q-values.
 If no row passes these thresholds, IQ writes a header-only `maxlfq.tsv`.
 
 ## Inputs
 
-| Channel             | Type | Description                                                    |
-| ------------------- | ---- | -------------------------------------------------------------- |
-| report_path         | path | DIA-NN main report TSV file (`report.tsv`)                     |
-| q                   | val  | Precursor-level FDR threshold (q-value cutoff)                 |
-| pgq                 | val  | Protein group-level FDR threshold (q-value cutoff)             |
-| contaminant_pattern | val  | Regex pattern to identify contaminant proteins (e.g., `Cont_`) |
+| Channel             | Type | Description                                                          |
+| ------------------- | ---- | -------------------------------------------------------------------- |
+| report_path         | path | DIA-NN main report TSV file (`report.tsv`)                           |
+| q                   | val  | Precursor-level FDR threshold (q-value cutoff)                       |
+| pgq                 | val  | Protein group-level FDR threshold (q-value cutoff)                   |
+| contaminant_pattern | val  | Regex matched against each `Protein.Group` accession (`''` for none) |
 
 ## Outputs
 

@@ -23,8 +23,20 @@ if (nrow(df) == 0) {
     stop(paste0("ERROR: IQ: DIA-NN report '", report, "' has no rows; DIA-NN identified nothing"))
 }
 if (contaminant_pattern != "") {
-    # Remove contaminant proteins
-    df <- df[!grepl(contaminant_pattern, df\$Genes),]
+    # Remove contaminant protein groups. DIA-NN keeps a contaminant's FASTA accession, prefix
+    # included, in Protein.Group and Protein.Ids ("contaminant_P20700",
+    # "contaminant_sp|P08238|HS90B_HUMAN"). Genes holds the GN= gene name or, for a header DIA-NN
+    # does not parse as UniProt, the first word of the description ("Lamin-B1", "Heat"), so the
+    # pattern never reaches it there. A group is a contaminant when any of its ';'-separated
+    # members matches, as is_contaminant in bin/qpx_export_lib.py.
+    is_contaminant <- vapply(
+        strsplit(as.character(df\$Protein.Group), ";", fixed = TRUE),
+        function(members) any(grepl(contaminant_pattern, members)),
+        logical(1))
+    message(paste0("IQ: contaminant_pattern '", contaminant_pattern, "' removes ", sum(is_contaminant),
+                   " of ", nrow(df), " report rows (",
+                   length(unique(df\$Protein.Group[is_contaminant])), " protein groups)"))
+    df <- df[!is_contaminant, ]
     report <- paste0("contaminants_removed_", report)
     write_tsv(df, report)
     if (nrow(df) == 0) {

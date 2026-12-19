@@ -411,6 +411,7 @@
                     "type": "string",
                     "default": "contaminant_",
                     "description": "Pattern to identify contaminant proteins in FASTA database for DIA-NN post-processing.",
+                    "help_text": "A regular expression matched against each accession of a DIA-NN `Protein.Group` (split on `;`). IQ removes the rows of every protein group with a matching accession before MaxLFQ and writes them out as `iq/contaminants_removed_*.tsv`. DIA-NN keeps the FASTA accession with its prefix, e.g. `contaminant_P20700`. An empty string keeps every group.",
                     "fa_icon": "fas fa-biohazard"
                 }
             }
