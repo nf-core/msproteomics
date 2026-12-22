@@ -1,15 +1,11 @@
-"""bin/msstats_plfq.R on FragPipe's label-free MSstats.csv (--mode fragpipe --fragpipe_msstats).
+"""Check format selection using base R, then test IonQuant conversion with MSstats when available.
 
-IonQuant's MSstats.csv has the MSstats columns without Fraction, with FragmentIon and ProductCharge NA and
-missing intensities NA. The script reads it with OpenMStoMSstatsFormat, as diann2mztab's msstats_in.csv;
-these tests check that this gives MSstats' own FragPipe result (FragPipetoMSstatsFormat) on the FragPipe
-example MSstatsConvert ships, and the expected fold changes on a generated MSstats.csv.
-
-They run MSstats and are skipped unless Rscript with MSstats is installed (the python-tests CI job has
-no MSstats; the MSSTATSLFQ container has it).
+The numerical tests compare the script against MSstatsConvert's FragPipe example and check known
+fold changes on generated IonQuant data. The dispatch tests run without any MSstats packages.
 """
 
 import csv
+import os
 import random
 import shutil
 import subprocess
@@ -43,13 +39,13 @@ EXAMPLE_PATH = r"""
 cat(system.file("tinytest/raw_data/FragPipe/fragpipe_input.csv", package = "MSstatsConvert"))
 """
 
-# MSstats' own FragPipe route on the same input and options as the script's defaults (top3, TMP, pairwise):
+# MSstats' own FragPipe route on the same input and options as run_script (top3, TMP, pairwise):
 # writes Protein, log2FC and pvalue of IDHmut-IDHwt to the CSV of argument 2
 REFERENCE = r"""
 suppressMessages(library(MSstats))
 a <- commandArgs(trailingOnly = TRUE)
-d <- read.csv(a[1], colClasses = c(Condition = "character"))
-q <- FragPipetoMSstatsFormat(d, removeProtein_with1Feature = FALSE, removeFewMeasurements = TRUE,
+d <- read.csv(a[1], colClasses = c(Condition = "character", BioReplicate = "character"))
+q <- MSstatsConvert::FragPipetoMSstatsFormat(d, removeProtein_with1Feature = FALSE, removeFewMeasurements = TRUE,
                              use_log_file = FALSE, verbose = FALSE)
 p <- dataProcess(q, censoredInt = "NA", featureSubset = "top3", summaryMethod = "TMP",
                  use_log_file = FALSE, verbose = FALSE)
@@ -60,9 +56,10 @@ write.csv(g[, c("Protein", "log2FC", "pvalue")], a[2], row.names = FALSE)
 
 
 def run_script(workdir, msstats_csv, contrasts="pairwise"):
-    """msstats_plfq.R with the pipeline's default MSstats options; returns the comparisons as dicts."""
+    """msstats_plfq.R with the FragPipe converter; returns the comparisons as dicts."""
     result = subprocess.run(
-        ["Rscript", str(SCRIPT), str(msstats_csv), contrasts, "", "false", "true", "top3", "TMP", "MSstats", "0.05"],
+        ["Rscript", str(SCRIPT), str(msstats_csv), contrasts, "", "false", "true", "top3", "TMP", "MSstats", "0.05",
+         "--input-format=fragpipe"],
         cwd=workdir,
         capture_output=True,
         text=True,
@@ -97,6 +94,67 @@ def write_fragpipe_msstats(path, fold_changes, n_proteins=40, n_peptides=4, runs
                                          f"sample_{condition}_{r + 1}", value])
 
 
+# Run the script through conversion, replacing both converters in the test environment.
+# Strict parameter names check that both routes receive the same filtering options.
+DISPATCH = r"""
+a <- commandArgs(trailingOnly = TRUE)
+commandArgs <- function(trailingOnly) a[-1]
+require <- function(...) TRUE
+mock_converter <- function(source_name) {
+    function(input, removeProtein_with1Feature, removeFewMeasurements) {
+        stopifnot(isTRUE(removeProtein_with1Feature), isFALSE(removeFewMeasurements))
+        cat(source_name, paste(input$Condition, collapse = ","), paste(input$BioReplicate, collapse = ","),
+            paste(args[-seq_len(9)], collapse = ","), sep = "|")
+        quit(status = 0)
+    }
+}
+OpenMStoMSstatsFormat <- mock_converter("openms")
+`::` <- function(pkg, name) {
+    stopifnot(identical(substitute(pkg), quote(MSstatsConvert)),
+              identical(substitute(name), quote(FragPipetoMSstatsFormat)))
+    mock_converter("fragpipe")
+}
+source(a[1])
+"""
+
+
+@unittest.skipUnless(shutil.which("Rscript") or os.environ.get("CI"), "Rscript not installed")
+class TestInputFormat(unittest.TestCase):
+    def dispatch(self, *options):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "msstats.csv"
+            with path.open("w", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(FRAGPIPE_HEADER)
+                for condition, subject in (("01", "001"), ("02", "002")):
+                    writer.writerow(["P", "PEPK", 2, "NA", "NA", "L", condition, subject, f"run{condition}", 1000])
+            return subprocess.run(
+                ["Rscript", "--vanilla", "-e", DISPATCH, str(SCRIPT), str(path), "pairwise", "", "true",
+                 "false", "top3", "TMP", "result", "0.05", *options],
+                cwd=tmp, capture_output=True, text=True,
+            )
+
+    def test_same_csv_routes_by_format_and_defaults_to_openms(self):
+        for options, expected in (
+            ([], "openms|01,02|1,2|"),
+            (["--input-format=openms"], "openms|01,02|1,2|"),
+            (["--input-format=fragpipe"], "fragpipe|01,02|001,002|"),
+            (["--input-format=fragpipe", "none", "false", "5"], "fragpipe|01,02|001,002|none,false,5"),
+            (["none", "false", "5", "--input-format=openms"], "openms|01,02|1,2|none,false,5"),
+        ):
+            with self.subTest(options=options):
+                result = self.dispatch(*options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+
+    def test_unknown_or_repeated_format_stops(self):
+        for options in (["--input-format=other"], ["--input-format=openms", "--input-format=fragpipe"]):
+            with self.subTest(options=options):
+                result = self.dispatch(*options)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--input-format", result.stderr)
+
+
 @requires_msstats
 class TestFragpipeMsstatsCsv(unittest.TestCase):
     def test_example_matches_msstats_fragpipe_converter(self):
@@ -105,7 +163,7 @@ class TestFragpipeMsstatsCsv(unittest.TestCase):
         if not example:
             self.skipTest("MSstatsConvert ships no FragPipe example")
         with tempfile.TemporaryDirectory() as tmp:
-            msstats_csv = Path(tmp) / "MSstats.csv"
+            msstats_csv = Path(tmp) / "msstats.csv"
             shutil.copy(example, msstats_csv)
             script_rows = {row["Protein"]: row for row in run_script(tmp, msstats_csv)}
             reference_csv = Path(tmp) / "reference.csv"
@@ -127,7 +185,7 @@ class TestFragpipeMsstatsCsv(unittest.TestCase):
         the 37 unchanged proteins stay near 0 (their spread is the generated noise)."""
         changed = {f"sp|P{p:05d}|PROT{p}_HUMAN": 4.0 for p in (1, 2, 3)}
         with tempfile.TemporaryDirectory() as tmp:
-            msstats_csv = Path(tmp) / "MSstats.csv"
+            msstats_csv = Path(tmp) / "msstats.csv"
             write_fragpipe_msstats(msstats_csv, changed)
             rows = run_script(tmp, msstats_csv, contrasts="B-A")
         self.assertEqual(len(rows), 40)
