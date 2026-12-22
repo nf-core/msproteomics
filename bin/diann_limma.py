@@ -44,11 +44,13 @@ def prepare(source, runs, comparison, design, matrix):
     selected = [r for r in runs if r["condition"] in conditions]
     sheet = csv.writer(design, delimiter="\t", lineterminator="\n")
     sheet.writerow(["experiment_accession", "treatment", "subject", "condition", "sample", "run"])
-    names = []
-    for i, r in enumerate(selected, 1):
-        # Numeric treatment gives the target minus reference coefficient. Subject must be categorical.
-        names.append(f"run{i}")
-        sheet.writerow([names[-1], conditions.index(r["condition"]), f"s{r['subject']}", r["condition"], r["sample"], r["run"]])
+    # Keep the samplesheet run ID even when preparation changed the filename.
+    # The upstream R reader uses probe_id for row names and interprets NA as missing.
+    names = [r["id"] for r in selected]
+    if len(set(names)) != len(names) or any(not name or name in {"probe_id", "NA"} for name in names):
+        raise ValueError("limma requires unique nonempty spectra file stems other than 'probe_id' and 'NA'")
+    for r in selected:
+        sheet.writerow([r["id"], conditions.index(r["condition"]), r["subject"], r["condition"], r["sample"], r["run"]])
 
     writer = csv.writer(matrix, delimiter="\t", lineterminator="\n")
     writer.writerow(["probe_id", *names])

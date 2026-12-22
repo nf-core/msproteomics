@@ -80,7 +80,7 @@ The input is the native DIA-NN matrix, so IQ thresholds and any filtering applie
 Give each sample a single run and each row an explicit `bioreplicate` subject ID.
 Use at least two conditions with two or more subjects each.
 For independent samples, use subject IDs unique across the experiment.
-For paired samples, use the same set of subject IDs once per condition. The model includes a fixed subject effect.
+For paired samples, use the same set of subject IDs once per condition. The model uses `factor(subject)` for a fixed subject effect and keeps the supplied subject IDs.
 Partial pairing, multiple fractions or injections per sample, and multiple runs of a subject within a condition are unsupported.
 
 By default each pair is tested separately, with the alphabetically first condition as the target.
@@ -88,7 +88,7 @@ Use `--ref_condition control` to compare each other condition against control, o
 Positive log₂ fold changes mean higher abundance in the target (left) condition.
 Use spaces around the minus sign to separate hyphenated names. Ambiguous names and weighted contrasts are unsupported.
 
-The pipeline matches matrix columns to prepared run filenames or stems.
+The pipeline matches matrix columns to prepared run filenames or stems and uses the samplesheet spectra file stems as run IDs. The limma reader reserves `probe_id` and `NA`, so these two file stems are unsupported.
 It log₂ transforms finite positive intensities, leaves missing or nonpositive values missing and performs no imputation or additional normalization.
 Each protein group needs at least two observed subjects per condition, or at least two complete pairs. For a paired test both entries of an incomplete pair are excluded for that protein.
 The [nf-core limma module](https://nf-co.re/modules/limma_differential/) fits each comparison with `lmFit`, `contrasts.fit` and `eBayes`. Benjamini–Hochberg adjustment is applied across the tested protein groups within each comparison.
