@@ -360,7 +360,7 @@ It is the MSstats step of `--mode diann` (`MSSTATSLFQ`, `bin/msstats_plfq.R`) wi
 Specify the experimental design in the samplesheet using `experiment` and `bioreplicate`. MSstats uses the `Condition` and `BioReplicate` values that FragPipe writes to `msstats.csv`. For `--contrasts` and `--ref_condition`, use the FragPipe condition names shown in `msstats/msstats.log`.
 If `msstats.csv` gives two conditions the same BioReplicate, MSstats fits a repeated-measures design, as for `bioreplicate` in `--mode diann`.
 A TMT run, the TMT label check and a workflow without `ionquant.run-ionquant=true` stop before any task.
-MSstats needs at least 2 runs, and 2 conditions for comparisons.
+MSstats writes a protein abundance table for at least two runs, including single-condition experiments. Group comparisons require at least two conditions.
 
 ## qpx export (AnnData / MuData)
 

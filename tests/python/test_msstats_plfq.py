@@ -1,5 +1,6 @@
-"""Tests for bin/msstats_plfq.R: the input read (read_msstats_input) and the MSstats contrast matrix
-(parse_contrasts), run with Rscript without MSstats."""
+"""Tests for bin/msstats_plfq.R: the input read (read_msstats_input), the MSstats contrast matrix
+(parse_contrasts), the dataProcess options (dataprocess_options) and the protein-level table (write_protein_level),
+run with Rscript without MSstats; and whole runs of the script, which need the MSstats package (TestScriptRun)."""
 
 import csv
 import io
@@ -42,6 +43,20 @@ lvls <- levels(as.factor(read_msstats_input(a[2])$Condition))
 control_str <- a[3]
 invisible(capture.output(x <- parse_contrasts(l = length(lvls), contrast_str = "pairwise", lvls = lvls)))
 write.csv(x)
+"""
+
+# Prints dataprocess_options() of the script arguments given after the script path, one name=value line each.
+OPTIONS_DRIVER = LOAD_FUNCTIONS + r"""
+o <- dataprocess_options(a[-1])
+cat(paste0(names(o), "=", vapply(o, as.character, ""), collapse = "\n"), "\n")
+"""
+
+# Writes a two-row ProteinLevelData-like table with write_protein_level under the prefix a[2].
+PROTEIN_LEVEL_DRIVER = LOAD_FUNCTIONS + r"""
+d <- data.frame(RUN = factor(c(1, 2)), Protein = c("P1", "P1"), LogIntensities = c(20.5, NA),
+                originalRUN = c("ctrl_1", "trt_1"), GROUP = c("ctrl", "trt"), SUBJECT = c("1", "2"),
+                NumMeasuredFeature = c(3L, 0L), NumImputedFeature = c(0L, 0L))
+cat(write_protein_level(d, a[2]))
 """
 
 # Header of the MSSTATS input (QUANTMSUTILS_DIANN2MZTAB's msstats_in.csv)
@@ -174,3 +189,145 @@ class TestReadInput(unittest.TestCase):
 
     def test_zero_padded_conditions_keep_their_names(self):
         self.assertEqual(self.contrasts(["01", "01", "02", "02"], "01"), (["01", "02"], {"02-01": [-1, 1]}))
+
+
+@requires_rscript
+class TestDataprocessOptions(unittest.TestCase):
+    """dataprocess_options reads arguments 10-12 (normalization, MBimpute, n_top_feature); MSstats' defaults
+    when they are missing, so the summaries of a run without them do not change."""
+
+    def options(self, *extra):
+        args = ["in.csv", "pairwise", "", "true", "true", "top3", "TMP", "out", "0.05", *extra]
+        return subprocess.run(
+            ["Rscript", "--vanilla", "-e", OPTIONS_DRIVER, str(SCRIPT), *args], capture_output=True, text=True
+        )
+
+    def parsed(self, *extra):
+        out = self.options(*extra)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return dict(line.strip().split("=", 1) for line in out.stdout.strip().splitlines())
+
+    def test_defaults_are_msstats_defaults(self):
+        expected = {"normalization": "equalizeMedians", "MBimpute": "TRUE", "n_top_feature": "3"}
+        self.assertEqual(self.parsed(), expected)
+        self.assertEqual(self.parsed("", "", ""), expected)
+
+    def test_given_values(self):
+        self.assertEqual(
+            self.parsed("none", "false", "5"), {"normalization": "FALSE", "MBimpute": "FALSE", "n_top_feature": "5"}
+        )
+        self.assertEqual(self.parsed("equalizeMedians", "TRUE", "1")["MBimpute"], "TRUE")
+
+    def test_invalid_values_stop(self):
+        cases = {
+            ("quantile", "true", "3"): "normalization 'quantile' is not one of equalizeMedians, none",
+            ("globalStandards", "true", "3"): "normalization 'globalStandards' is not one of",
+            ("equalizeMedians", "yes", "3"): "MBimpute 'yes' is not true or false",
+            ("equalizeMedians", "true", "0"): "n_top_feature '0' is not a positive integer",
+            ("equalizeMedians", "true", "2.5"): "n_top_feature '2.5' is not a positive integer",
+        }
+        for extra, message in cases.items():
+            with self.subTest(extra=extra):
+                out = self.options(*extra)
+                self.assertNotEqual(out.returncode, 0)
+                self.assertIn(message, out.stderr)
+
+
+@requires_rscript
+class TestWriteProteinLevel(unittest.TestCase):
+    def test_tab_separated_with_header_and_na(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = str(Path(tmp) / "exp")
+            out = subprocess.run(
+                ["Rscript", "--vanilla", "-e", PROTEIN_LEVEL_DRIVER, str(SCRIPT), prefix],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertEqual(out.stdout, prefix + "_protein_level.csv")
+            rows = list(csv.DictReader(open(prefix + "_protein_level.csv"), delimiter="\t"))
+        self.assertEqual([r["originalRUN"] for r in rows], ["ctrl_1", "trt_1"])
+        self.assertEqual([r["LogIntensities"] for r in rows], ["20.5", "NA"])
+        self.assertEqual(rows[0]["GROUP"], "ctrl")
+
+
+def has_msstats():
+    if not shutil.which("Rscript"):
+        return False
+    probe = subprocess.run(
+        ["Rscript", "--vanilla", "-e", 'quit(status = !requireNamespace("MSstats", quietly = TRUE))'],
+        capture_output=True,
+    )
+    return probe.returncode == 0
+
+
+def msstats_input(path, conditions, runs_per_condition=3, proteins=12, peptides=4, seed=11):
+    """An MSstats input with log-normal intensities, a 2-fold change in the first 3 proteins of the last
+    condition and about 8% missing values."""
+    import random
+
+    rng = random.Random(seed)
+    lines = [MSSTATS_IN_HEADER]
+    runs = [(c, r) for c in conditions for r in range(1, runs_per_condition + 1)]
+    for p in range(1, proteins + 1):
+        base = rng.uniform(18, 26)
+        for k in range(peptides):
+            offset = rng.gauss(0, 1)
+            for i, (condition, rep) in enumerate(runs):
+                if rng.random() < 0.08:
+                    continue
+                effect = 1.0 if (p <= 3 and condition == conditions[-1]) else 0.0
+                intensity = round(2 ** (base + offset + effect + rng.gauss(0, 0.3)))
+                lines.append(
+                    f"P{p:03d},PEP{p:03d}K{k},2,{intensity},{condition}_{rep},NA,0,L,{condition},{i + 1},1"
+                )
+    Path(path).write_text("\n".join(lines) + "\n")
+
+
+@unittest.skipUnless(has_msstats(), "MSstats not installed")
+class TestScriptRun(unittest.TestCase):
+    """The whole script with MSstats: the protein-level table, a one-condition design and the options."""
+
+    def run_script(self, tmp, conditions, *extra, feature_subset="top3"):
+        table = Path(tmp) / "exp.csv"
+        msstats_input(table, conditions)
+        args = [str(table), "pairwise", "", "true", "true", feature_subset, "TMP", str(Path(tmp) / "exp"), "0.05"]
+        out = subprocess.run(["Rscript", str(SCRIPT), *args, *extra], capture_output=True, text=True, cwd=tmp)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        return out
+
+    def table(self, path):
+        return list(csv.DictReader(open(path), delimiter="\t"))
+
+    def test_protein_level_table_and_unchanged_comparisons(self):
+        with tempfile.TemporaryDirectory() as default, tempfile.TemporaryDirectory() as explicit:
+            self.run_script(default, ["ctrl", "trt"])
+            self.run_script(explicit, ["ctrl", "trt"], "equalizeMedians", "true", "3")
+            protein = self.table(Path(default) / "exp_protein_level.csv")
+            self.assertEqual(len(protein), 12 * 6)
+            self.assertEqual({r["GROUP"] for r in protein}, {"ctrl", "trt"})
+            for column in ("LogIntensities", "SUBJECT", "NumMeasuredFeature", "NumImputedFeature"):
+                self.assertIn(column, protein[0])
+            # the defaults are MSstats' own: giving them changes nothing
+            self.assertEqual(
+                (Path(default) / "exp_comparisons.csv").read_text(),
+                (Path(explicit) / "exp_comparisons.csv").read_text(),
+            )
+            comparisons = {r["Protein"]: r for r in self.table(Path(default) / "exp_comparisons.csv")}
+            # ctrl-trt for the 3 proteins with a 2-fold increase in trt
+            for protein_name in ("P001", "P002", "P003"):
+                self.assertLess(float(comparisons[protein_name]["log2FC"]), -0.5)
+
+    def test_one_condition_writes_protein_level_and_no_comparisons(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.run_script(tmp, ["ctrl"])
+            self.assertIn("Only 1 condition found", out.stdout)
+            self.assertEqual(len(self.table(Path(tmp) / "exp_protein_level.csv")), 12 * 3)
+            self.assertEqual((Path(tmp) / "exp_comparisons.csv").read_text().strip(), '""')
+
+    def test_options_reach_dataprocess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.run_script(tmp, ["ctrl", "trt"], "none", "false", "2", feature_subset="topN")
+            protein = self.table(Path(tmp) / "exp_protein_level.csv")
+        self.assertEqual({r["NumImputedFeature"] for r in protein}, {"0"})
+        self.assertLessEqual(max(int(r["NumMeasuredFeature"]) for r in protein), 2)
