@@ -42,12 +42,22 @@ initialize_msstats <- function(usage) {
     if (length(option)) {
         if (length(option) > 1L) stop("Specify --input-format only once", call. = FALSE)
         input_format <- sub("^--input-format=", "", args[option])
-        if (!input_format %in% c("openms", "fragpipe")) {
-            stop("--input-format must be openms or fragpipe", call. = FALSE)
+        if (!input_format %in% c("openms", "fragpipe", "diann")) {
+            stop("--input-format must be diann, openms or fragpipe", call. = FALSE)
         }
         args <- args[-option]
     }
-    return(list(args = args, input_format = input_format))
+    mbr <- TRUE
+    option <- which(seq_along(args) > 9L & startsWith(args, "--diann-mbr="))
+    if (length(option)) {
+        if (length(option) != 1L || input_format != "diann" ||
+            !args[option] %in% c("--diann-mbr=true", "--diann-mbr=false")) {
+            stop("Specify --diann-mbr=true or --diann-mbr=false once for DIA-NN input only.", call. = FALSE)
+        }
+        mbr <- args[option] == "--diann-mbr=true"
+        args <- args[-option]
+    }
+    return(list(args = args, input_format = input_format, mbr = mbr))
 }
 
 #' Handle the number of contrasts in the differential expression analysis.
@@ -308,7 +318,7 @@ read_msstats_input <- function(csv_input, input_format = "openms") {
 ### End Function Sections
 
 char_to_boolean <- c("true"=TRUE, "false"=FALSE)
-usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ... [--input-format=openms|fragpipe]"
+usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ... [--input-format=openms|fragpipe|diann] [--diann-mbr=true|false]"
 
 cli <- initialize_msstats(usage = usage)
 args <- cli$args
@@ -351,8 +361,14 @@ control_str <- args[3]
 # checked before the input is read, so a wrong value stops the task at once
 dataprocess_opts <- dataprocess_options(args)
 
-# read dataframe into MSstats
-data <- read_msstats_input(csv_input, cli$input_format)
+# A native DIA-NN report has no design columns. Check the annotation first
+# so studies with a single run can skip fitting before expanding fragments.
+if (cli$input_format == "diann") {
+    source("msstats_diann.R")
+    data <- read_diann_design("experimental_design.tsv")
+} else {
+    data <- read_msstats_input(csv_input, cli$input_format)
+}
 
 # Check for sufficient data before processing
 n_runs <- length(unique(data$Run))
@@ -366,11 +382,16 @@ if (n_runs < 2) {
     write.csv(data.frame(), file=paste0(args[8], "_comparisons.csv"), row.names=FALSE)
 } else {
 
-converter <- switch(cli$input_format,
-                    openms = OpenMStoMSstatsFormat,
-                    fragpipe = MSstatsConvert::FragPipetoMSstatsFormat)
-quant <- converter(data, removeProtein_with1Feature = removeOneFeatProts,
-                   removeFewMeasurements = removeFewMeasurements)
+if (cli$input_format == "diann") {
+    quant <- convert_diann(csv_input, "experimental_design.tsv", removeOneFeatProts,
+                           removeFewMeasurements, mbr = cli$mbr)
+} else {
+    converter <- switch(cli$input_format,
+                        openms = OpenMStoMSstatsFormat,
+                        fragpipe = MSstatsConvert::FragPipetoMSstatsFormat)
+    quant <- converter(data, removeProtein_with1Feature = removeOneFeatProts,
+                       removeFewMeasurements = removeFewMeasurements)
+}
 
 # process data
 processed.quant <- dataProcess(quant, censoredInt = 'NA', featureSubset = args[6], summaryMethod = args[7],

@@ -30,6 +30,8 @@ nextflow_process {
                 input[9] = true
                 input[10] = 3
                 input[11] = 'openms'
+                input[12] = []
+                input[13] = false
                 """
             }
         }

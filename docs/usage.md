@@ -173,6 +173,16 @@ nextflow run nf-core/msproteomics \
 `--database` or `--proteome` ([iProteomes](#iproteomes)) is required. In FragPipe mode the FASTA is searched as given and must already contain decoys tagged with the workflow `database.decoy-tag`; `--add_philosopher_decoy` / `--add_philosopher_contaminants` adds decoys and contaminants first (FragPipe's "Add decoys", `philosopher database --custom <fasta> [--nodecoys] [--contam --contamprefix]`).
 To use a custom database, provide `--database /path/to/database.fasta`.
 
+#### MSstats input for DIA-NN
+
+By default, MSstats uses [the MSstats team's DIA-NN converter](https://groups.google.com/g/msstats/c/dWY2TqnLEfg) on corrected fragment intensities. Supply the condition for each sample and use consistent biological replicate identifiers for paired observations. See [MSstats inputs and filters](modules/msstatslfq.md#usage).
+
+- `--diann_msstats_input diann` uses the final DIA-NN report and all passing fragments by default. For the two-pass search it filters on library q-values. For non-MBR reports use `--diann_msstats_mbr false`.
+- `--diann_msstats_input quantms` uses the previous precursor analysis with `top3` by default. Choose it for fractionated studies or to reproduce earlier runs.
+- `--skip_post_msstats` skips this analysis. The quantms exports, including mzTab and Triqler, remain available regardless of the MSstats input.
+
+The feature level changes the meaning of `top3` and `topN`. The native route selects fragments per protein and the quantms route selects precursors. Expect possible changes in protein coverage, abundance and differential results when switching. Use separate output directories when comparing analyses.
+
 ### FragPipe Mode (`--mode fragpipe`)
 
 FragPipe mode supports DDA LFQ, TMT label check, TMT quantification, and generic FragPipe workflows.
