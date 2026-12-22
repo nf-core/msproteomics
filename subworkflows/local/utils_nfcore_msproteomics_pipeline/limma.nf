@@ -1,32 +1,32 @@
 // Validate the whole design before fitting any comparison. One observation per subject and condition.
 def limmaDesign(rows, reference, contrasts) {
-    def runs = rows.collect { it[0] }
-    if (runs.any { it.bioreplicate == null }) {
+    def runs = rows.collect { row -> row[0] }
+    if (runs.any { run -> run.bioreplicate == null }) {
         error('--diann_limma requires an explicit bioreplicate (subject ID) on every row')
     }
-    if (runs.groupBy { it.sample }.any { sample, group -> group.size() > 1 }) {
+    if (runs.groupBy { run -> run.sample }.any { _sample, group -> group.size() > 1 }) {
         error('--diann_limma requires one run per sample. Fractions and repeated injections are unsupported.')
     }
-    def groups = runs.groupBy { it.condition }
+    def groups = runs.groupBy { run -> run.condition }
     def names = groups.keySet().sort()
-    if (names.size() < 2 || groups.values().any { it.size() < 2 }) {
+    if (names.size() < 2 || groups.values().any { group -> group.size() < 2 }) {
         error('--diann_limma requires at least two conditions and two biological replicates per condition')
     }
     def subjects = names.collect { name ->
-        def ids = groups[name].collect { it.bioreplicate }.toSet()
+        def ids = groups[name].collect { run -> run.bioreplicate }.toSet()
         if (ids.size() != groups[name].size()) {
             error("--diann_limma: more than one run per subject in condition '${name}'")
         }
         ids
     }
-    def paired = subjects.every { it == subjects[0] }
-    if (!paired && runs.collect { it.bioreplicate }.toSet().size() != runs.size()) {
+    def paired = subjects.every { ids -> ids == subjects[0] }
+    if (!paired && runs.collect { run -> run.bioreplicate }.toSet().size() != runs.size()) {
         error('--diann_limma requires either complete pairing across conditions or disjoint subject IDs')
     }
 
     // Enumerate only known condition pairs. Condition names never enter an R expression.
     def pairs = names.collectMany { target ->
-        names.findAll { it != target }.collect { ref -> [target: target, reference: ref] }
+        names.findAll { ref -> ref != target }.collect { ref -> [target: target, reference: ref] }
     }
     if (contrasts == 'pairwise') {
         if (reference && !names.contains(reference)) {

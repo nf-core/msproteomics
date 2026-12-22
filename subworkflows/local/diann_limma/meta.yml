@@ -1,0 +1,30 @@
+name: diann_limma
+description: Differential abundance of DIA-NN protein groups in independent or completely paired designs.
+keywords:
+  - proteomics
+  - limma
+  - DIA-NN
+components:
+  - limma_prepare
+  - limma/differential
+input:
+  - ch_files:
+      type: channel
+      description: Prepared spectra and sample metadata as tuples.
+  - ch_pg_matrix:
+      type: channel
+      description: Study metadata and final DIA-NN protein group matrix.
+  - reference:
+      type: string
+      description: Reference condition for pairwise tests or an empty string.
+  - contrasts:
+      type: string
+      description: Pairwise or a semicolon-separated list of target minus reference comparisons.
+output:
+  - results:
+      type: channel
+      description: Limma results tables per comparison.
+  - tables:
+      type: channel
+      description: Design and log2 intensity tables per comparison.
+authors: []

@@ -1,0 +1,51 @@
+name: limma_prepare
+description: Match DIA-NN protein group abundances to prepared runs and write a log2 matrix for one limma comparison.
+keywords:
+  - proteomics
+  - DIA-NN
+  - limma
+tools:
+  - python:
+      description: Run the local DIA-NN input adapter using the Python standard library.
+      homepage: https://www.python.org/
+      documentation: https://docs.python.org/3/
+      licence: ["Python-2.0"]
+input:
+  - meta:
+      type: map
+      description: Comparison identifier, target, reference and paired design flag.
+  - pg_matrix:
+      type: file
+      description: Final DIA-NN protein group MaxLFQ matrix.
+      pattern: "*.pg_matrix.tsv"
+      ontologies: []
+  - runs:
+      type: list
+      description: Prepared file names and corresponding sample, subject and condition.
+output:
+  tables:
+    - - meta:
+          type: map
+          description: Comparison metadata.
+      - "*.design.tsv":
+          type: file
+          description: Run identifiers and model covariates.
+          pattern: "*.design.tsv"
+          ontologies: []
+      - "*.log2.tsv":
+          type: file
+          description: Log2 protein intensities, with missing observations marked NA.
+          pattern: "*.log2.tsv"
+          ontologies: []
+topics:
+  versions:
+    - - "${task.process}":
+          type: string
+          description: Process name.
+      - python:
+          type: string
+          description: Interpreter name.
+      - "python3 --version 2>&1 | cut -d' ' -f2":
+          type: eval
+          description: Python version.
+authors: []
