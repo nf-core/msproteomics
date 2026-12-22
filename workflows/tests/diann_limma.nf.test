@@ -1,0 +1,54 @@
+nextflow_workflow {
+    name "DIA-NN limma workflow selection"
+    script "../diann.nf"
+    workflow "MSPROTEOMICS_DIANN"
+    tag "workflows"
+    tag "stub"
+    tag "diann_limma"
+
+    def sheet = { String base, String output ->
+        def fixtures = "${base}/tests/fixtures"
+        def ss = new File("${output}/samplesheet.csv")
+        ss.parentFile.mkdirs()
+        ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+        ss.toString()
+    }
+
+    test("DIA-NN can run limma alongside MSstats") {
+        options "-stub"
+        when {
+            params {
+                mode = 'diann'
+                input = sheet(baseDir.toString(), outputDir.toString())
+                database = "${baseDir}/tests/fixtures/test.fasta"
+                outdir = "${outputDir}"
+                diann_limma = true
+            }
+        }
+        then {
+            assert workflow.success
+            assert new File("${outputDir}/limma/comparison_001.limma.results.tsv").exists()
+            assert new File("${outputDir}/msstats/msstats_results.csv").exists()
+        }
+    }
+
+    test("skipping MSstats still fits limma") {
+        options "-stub"
+        when {
+            params {
+                mode = 'diann'
+                input = sheet(baseDir.toString(), outputDir.toString())
+                database = "${baseDir}/tests/fixtures/test.fasta"
+                outdir = "${outputDir}"
+                diann_limma = true
+                skip_post_msstats = true
+            }
+        }
+        then {
+            assert workflow.success
+            assert new File("${outputDir}/limma/comparison_001.limma.results.tsv").exists()
+            assert !new File("${outputDir}/msstats").exists()
+            assert !workflow.trace.succeeded()*.name.any { it.contains(':MSSTATS (') }
+        }
+    }
+}
