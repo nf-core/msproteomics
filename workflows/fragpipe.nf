@@ -76,6 +76,14 @@ workflow MSPROTEOMICS_FRAGPIPE {
     def qpx_export = qpxFragpipeExport(params.skip_qpx_export, params.tmt_mode, workflow_props, spectra_files)
     // MSstats on label-free IonQuant's msstats.csv (--fragpipe_msstats); a TMT run or one without IonQuant stops here
     def run_msstats = fragpipeMsstats(params.fragpipe_msstats, params.tmt_mode, workflow_props)
+    if (run_msstats) {
+        // IonQuant reads both labels from the report folder. Neither sample nor condition supplies a missing value.
+        spectra_files.each { meta, spectra ->
+            if (!meta.experiment?.trim() || meta.bioreplicate == null) {
+                error("--fragpipe_msstats requires experiment and bioreplicate for every spectra file. Check the samplesheet row for ${spectra.name}.")
+            }
+        }
+    }
     // checks that can stop the run come before the first channel operator (see workflows/diann.nf)
     def db_channels = resolveFragPipeDatabaseChannels(proteome, params)
 
