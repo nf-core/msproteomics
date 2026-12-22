@@ -70,18 +70,11 @@ convert_diann <- function(report_path, design_path, remove_one, remove_few, mbr 
     missing <- setdiff(design$Run, report$Run)
     if (length(missing)) stop("Design Run absent from the DIA-NN report: ", paste(missing, collapse = ", "))
 
-    # MSstatsConvert standardizes punctuation in Run. Use distinct temporary
-    # identifiers so that e.g. 'a.1' and 'a1' cannot merge in the annotation.
+    # Use the original run names in both tables, regardless of report row order.
     annotation <- design[c("Run", "Condition", "BioReplicate")]
-    annotation$Run <- paste0("Run", seq_len(nrow(design)))
-    report$Run <- annotation$Run[run_row]
-    quant <- MSstatsConvert::DIANNtoMSstatsFormat(
+    MSstatsConvert::DIANNtoMSstatsFormat(
         input = report, annotation = annotation, MBR = mbr,
         quantificationColumn = "FragmentQuantCorrected",
         removeProtein_with1Feature = remove_one, removeFewMeasurements = remove_few
     )
-    run_row <- match(quant$Run, annotation$Run)
-    if (anyNA(run_row)) stop("MSstatsConvert returned a Run absent from the DIA-NN annotation.")
-    quant$Run <- design$Run[run_row]
-    quant
 }

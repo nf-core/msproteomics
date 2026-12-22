@@ -38,6 +38,10 @@ The pipeline removes the archive suffix, if present, and the data format extensi
 Each file needs a unique stem across the samplesheet, even when files are in different directories or have different extensions.
 FragPipe combines the TMT channel rows for a single file into one run.
 
+MSstats receives the input run labels without renumbering. Its converter removes punctuation when matching annotations.
+If two labels such as `a.1` and `a1` would become identical, the step stops and names both runs.
+The workflow restores unambiguous labels before fitting so the protein table retains the input names in `originalRUN`.
+
 For example, if you injected sample `A` twice, you can record both technical replicates explicitly.
 
 ```csv
