@@ -301,6 +301,13 @@
                     "help_text": "Any additional DIA-NN flags to pass during the main analysis. Appended to the command after all other arguments.",
                     "fa_icon": "fas fa-plus"
                 },
+                "diann_limma": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Test pairwise condition differences with limma on the native DIA-NN protein group matrix.",
+                    "help_text": "Requires at least two biological replicates per condition with explicit subject IDs and one run per sample. Use disjoint IDs or complete pairs. Supports --ref_condition or simple target-reference comparisons in --contrasts.",
+                    "fa_icon": "fas fa-chart-line"
+                },
                 "diann_maxlfq_q": {
                     "type": "number",
                     "default": 0.01,
@@ -592,7 +599,7 @@
                 },
                 "ref_condition": {
                     "type": "string",
-                    "description": "Reference condition for MSstats contrast comparisons.",
+                    "description": "Reference condition for MSstats and optional DIA-NN limma comparisons.",
                     "fa_icon": "fas fa-bullseye"
                 },
                 "contrasts": {

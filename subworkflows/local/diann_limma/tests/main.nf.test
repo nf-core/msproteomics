@@ -1,0 +1,78 @@
+nextflow_workflow {
+    name "DIA-NN protein group differential abundance"
+    script "../main.nf"
+    workflow "DIANN_LIMMA"
+    tag "diann_limma"
+    tag "subworkflows"
+
+    test("paired limma fits native log2 intensities with target minus reference sign") {
+        when {
+            workflow {
+                """
+                def matrix = file("\${workDir}/report.pg_matrix.tsv")
+                matrix.text = '''Protein.Group\td.mzML\tb.mzML\tc.mzML\ta.mzML
+P1\t64\t16\t16\t8
+P2\t64\t32\t8\t16
+P3\t32\t8\t16\t16
+P4\t16\t4\t4\t16
+'''
+                input[0] = channel.of(
+                    [[sample:'A1', condition:'A', bioreplicate:1], file('a.mzML')],
+                    [[sample:'A2', condition:'A', bioreplicate:2], file('b.mzML')],
+                    [[sample:'B1', condition:'B', bioreplicate:1], file('c.mzML')],
+                    [[sample:'B2', condition:'B', bioreplicate:2], file('d.mzML')]
+                )
+                input[1] = channel.of([[id:'report'], matrix])
+                input[2] = 'A'
+                input[3] = 'pairwise'
+                """
+            }
+        }
+        then {
+            assert workflow.success
+            def results = path(workflow.out.results[0][1])
+            assert results.fileName.toString() == 'comparison_001.limma.results.tsv'
+            def lines = results.readLines()
+            assert lines[0].contains('adj.P.Val')
+            assert lines.size() == 5
+            assert Math.abs(lines[1].split('\t')[1].toDouble() - 1.5) < 1e-6
+            assert path("${outputDir}/limma/comparison_001.limma.model.txt").text.contains('subject')
+        }
+    }
+
+    test("independent comparisons preserve literal numeric labels and publish distinct fits") {
+        when {
+            workflow {
+                """
+                def matrix = file("\${workDir}/report.pg_matrix.tsv")
+                matrix.text = '''Protein.Group\ta\tb\tc\td\te\tf
+P1\t8\t16\t16\t64\t2\t8
+P2\t16\t32\t8\t64\t8\t4
+P3\t16\t8\t16\t32\t16\t8
+P4\t16\t4\t4\t16\t16\t4
+'''
+                input[0] = channel.of(
+                    [[sample:'A1', condition:'01', bioreplicate:1], file('a.mzML')],
+                    [[sample:'A2', condition:'01', bioreplicate:2], file('b.mzML')],
+                    [[sample:'B1', condition:'1', bioreplicate:3], file('c.mzML')],
+                    [[sample:'B2', condition:'1', bioreplicate:4], file('d.mzML')],
+                    [[sample:'C1', condition:'WT-1', bioreplicate:5], file('e.mzML')],
+                    [[sample:'C2', condition:'WT-1', bioreplicate:6], file('f.mzML')]
+                )
+                input[1] = channel.of([[id:'report'], matrix])
+                input[2] = ''
+                input[3] = '1-01;WT-1 - 01'
+                """
+            }
+        }
+        then {
+            assert workflow.success
+            assert workflow.out.results.size() == 2
+            def first = path("${outputDir}/limma/comparison_001.limma.results.tsv")
+            def second = path("${outputDir}/limma/comparison_002.limma.results.tsv")
+            assert Math.abs(first.readLines()[1].split('\t')[1].toDouble() - 1.5) < 1e-6
+            assert Math.abs(second.readLines()[1].split('\t')[1].toDouble() + 1.5) < 1e-6
+            assert !path("${outputDir}/limma/comparison_002.limma.model.txt").text.contains('subject')
+        }
+    }
+}

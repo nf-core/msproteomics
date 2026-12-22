@@ -44,6 +44,9 @@ workflow NFCORE_MSPROTEOMICS {
     outdir // string: output directory
 
     main:
+    if (params.diann_limma && params.mode != 'diann') {
+        error('--diann_limma requires --mode diann')
+    }
     if (params.mode == 'diann') {
         MSPROTEOMICS_DIANN()
         ch_multiqc_files = MSPROTEOMICS_DIANN.out.multiqc_files

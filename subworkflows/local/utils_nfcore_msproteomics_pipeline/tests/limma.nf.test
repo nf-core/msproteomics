@@ -1,0 +1,51 @@
+nextflow_function {
+    name "limma subject validation"
+    script "../limma.nf"
+    tag "diann_limma"
+    tag "stub"
+    tag "subworkflows"
+
+    test("a second injection is not an independent biological replicate") {
+        function "limmaDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample:'A1', condition:'A', bioreplicate:1], 'a.mzML'],
+                    [[sample:'A1', condition:'A', bioreplicate:1], 'b.mzML'],
+                    [[sample:'B1', condition:'B', bioreplicate:3], 'c.mzML'],
+                    [[sample:'B2', condition:'B', bioreplicate:4], 'd.mzML']
+                ]
+                input[1] = ''
+                input[2] = 'pairwise'
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert (function.stdout + function.stderr).any { it.contains('one run per sample') }
+        }
+    }
+
+    test("partially overlapping subject IDs cannot be treated as independent") {
+        function "limmaDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample:'A1', condition:'A', bioreplicate:1], 'a.mzML'],
+                    [[sample:'A2', condition:'A', bioreplicate:2], 'b.mzML'],
+                    [[sample:'B1', condition:'B', bioreplicate:1], 'c.mzML'],
+                    [[sample:'B2', condition:'B', bioreplicate:3], 'd.mzML']
+                ]
+                input[1] = ''
+                input[2] = 'pairwise'
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert (function.stdout + function.stderr).any { it.contains('complete pairing') }
+        }
+    }
+}
