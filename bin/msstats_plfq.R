@@ -301,8 +301,21 @@ write_protein_level <- function(protein_level, prefix) {
 read_msstats_input <- function(csv_input, input_format = "openms") {
     classes <- c(Condition = "character")
     # IonQuant supplies subject identifiers. Keep labels such as 01 distinct from 1.
-    if (input_format == "fragpipe") classes["BioReplicate"] <- "character"
-    return(read.csv(csv_input, colClasses = classes))
+    if (input_format == "fragpipe") classes[c("BioReplicate", "Run")] <- "character"
+    data <- read.csv(csv_input, colClasses = classes)
+    if (input_format == "fragpipe") {
+        for (field in c("Condition", "BioReplicate", "Run")) {
+            if (!field %in% names(data) || anyNA(data[[field]]) || any(!nzchar(trimws(data[[field]])))) {
+                stop("IonQuant's MSstats table requires a nonempty ", field, " on every row.", call. = FALSE)
+            }
+        }
+        # A subject may occur in several conditions, but each run has one assignment.
+        design <- unique(data[c("Run", "Condition", "BioReplicate")])
+        if (anyDuplicated(design$Run)) {
+            stop("IonQuant assigned conflicting Condition or BioReplicate values to the same Run.", call. = FALSE)
+        }
+    }
+    return(data)
 }
 
 ### End Function Sections
