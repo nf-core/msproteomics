@@ -345,7 +345,8 @@ workflow MSPROTEOMICS_FRAGPIPE {
             params.msstatslfq_removeFewMeasurements,
             params.msstatslfq_feature_subset_protein,
             params.msstatslfq_quant_summary_method,
-            params.msstats_threshold
+            params.msstats_threshold,
+            'fragpipe'
         )
     }
     // Proteomics QC report (pmultiqc FragPipe plugin); multiqc_config.yml is staged with the results (ext.args --config)

@@ -3,6 +3,7 @@
  *
  * Input:
  *   - msstats_csv_input: MSstats input CSV
+ *   - input_format: openms for DIA-NN, fragpipe for IonQuant
  *   - contrasts / ref_condition: contrasts ('pairwise' or a list) and reference condition
  *   - remove_one_feat_prot / remove_few_measurements / feature_subset_protein / quant_summary_method / threshold: MSstats options
  *
@@ -30,6 +31,7 @@ process MSSTATSLFQ {
     val feature_subset_protein   // featureSubset ("top3", "all", ...)
     val quant_summary_method     // summaryMethod ("TMP", "linear")
     val threshold                // adjusted p-value threshold
+    val input_format             // openms or fragpipe
 
     output:
     // The generation of the PDFs from MSstats are very unstable, especially with auto-contrasts.
@@ -58,6 +60,7 @@ process MSSTATSLFQ {
         ${quant_summary_method} \\
         ${msstats_csv_input.baseName} \\
         ${threshold} \\
+        --input-format=${input_format} \\
         $args \\
         2>&1 | tee msstats.log
 
