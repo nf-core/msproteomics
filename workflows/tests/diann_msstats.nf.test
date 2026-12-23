@@ -1,0 +1,68 @@
+nextflow_workflow {
+    name "DIA-NN MSstats inputs"
+    script "../diann.nf"
+    workflow "MSPROTEOMICS_DIANN"
+
+    tag "stub"
+    tag "workflows"
+    tag "msstatslfq"
+
+    def setupSheet = { String base, String output ->
+        def fixtures = "${base}/tests/fixtures"
+        def sheet = new File("${output}/samplesheet.csv")
+        sheet.parentFile.mkdirs()
+        sheet.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+        sheet.toString()
+    }
+    def statsTask = { String output ->
+        def tasks = new File("${output}/../meta/trace.csv").readLines().drop(1).findAll { line ->
+            line.split('\t')[3].tokenize(':')[-1].startsWith('MSSTATS (')
+        }
+        assert tasks.size() == 1
+        def (prefix, suffix) = tasks[0].split('\t')[1].tokenize('/')
+        new File("${output}/../work", prefix).listFiles().find { d -> d.name.startsWith(suffix) }
+    }
+
+    test("native MSstats receives the DIA-NN report and one matching design") {
+        options "-stub"
+        when {
+            params {
+                mode = 'diann'
+                input = setupSheet(baseDir.toString(), outputDir.toString())
+                database = "${baseDir}/tests/fixtures/test.fasta"
+                outdir = "${outputDir}"
+            }
+        }
+        then {
+            assert workflow.success
+            def task = statsTask(outputDir.toString())
+            assert new File(task, 'diann_report.tsv').exists()
+            assert new File(task, 'experimental_design.tsv').text.contains('MSstats_BioReplicate')
+            assert new File(task, 'msstats_diann.R').exists()
+            assert new File(task, '.command.sh').text.contains('format=diann mbr=true features=all remove_single=true')
+            assert !new File(task, 'test_sample_msstats_in.csv').exists()
+        }
+    }
+
+    test("quantms retains precursor input, top3 and explicit false filtering") {
+        options "-stub"
+        when {
+            params {
+                mode = 'diann'
+                input = setupSheet(baseDir.toString(), outputDir.toString())
+                database = "${baseDir}/tests/fixtures/test.fasta"
+                outdir = "${outputDir}"
+                diann_msstats_input = 'quantms'
+                msstats_remove_one_feat_prot = false
+            }
+        }
+        then {
+            assert workflow.success
+            def task = statsTask(outputDir.toString())
+            assert new File(task, 'test_sample_msstats_in.csv').exists()
+            assert !new File(task, 'experimental_design.tsv').exists()
+            assert !new File(task, 'msstats_diann.R').exists()
+            assert new File(task, '.command.sh').text.contains('format=openms mbr=false features=top3 remove_single=false')
+        }
+    }
+}
