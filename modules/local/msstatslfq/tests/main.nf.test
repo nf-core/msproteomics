@@ -26,6 +26,10 @@ nextflow_process {
                 input[5] = 'top3'
                 input[6] = 'TMP'
                 input[7] = 0.05
+                input[8] = 'equalizeMedians'
+                input[9] = true
+                input[10] = 3
+                input[11] = 'openms'
                 """
             }
         }

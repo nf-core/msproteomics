@@ -21,6 +21,7 @@
  *   - combined_protein:  Combined protein report
  *   - combined_peptide:  Combined peptide report
  *   - combined_ion:      Combined ion report
+ *   - msstats:            Label-free IonQuant input to MSstats (optional)
  *   - manifest:          The manifest passed to FragPipe (--manifest)
  *   - annotations:       Per-group TMT annotation files (TMT only)
  *   - uncalibrated_mzml: MSFragger's <stem>_uncalibrated.mzML of each .raw / .d input (none for mzML input)
@@ -49,6 +50,7 @@ process FRAGPIPEHEADLESS {
     path "results/combined_protein.tsv", emit: combined_protein, optional: true
     path "results/combined_peptide.tsv", emit: combined_peptide, optional: true
     path "results/combined_ion.tsv",     emit: combined_ion,     optional: true
+    path "results/{msstats.csv,MSstats.csv}",  emit: msstats, optional: true
     path "manifest.fp-manifest",         emit: manifest
     path "raw_files/**annotation.txt",   emit: annotations,      optional: true
     // MSFragger's mzML of each .raw / .d input, next to it (write_uncalibrated_mzml = 1, TabMsfragger.java:237);
@@ -117,6 +119,8 @@ ${headlessStagingLines(raw_files, layout)}
     touch results/combined_peptide.tsv
     touch results/combined_ion.tsv
     touch results/experiment_annotation.tsv
+    # label-free IonQuant (--msstats 1, CmdIonquant.java:178-202) writes msstats.csv in the work dir
+    ${annotation_rows ? '' : 'touch results/msstats.csv'}
     ${annotation_rows ? "mkdir -p results/tmt-report && touch results/tmt-report/abundance_protein_None.tsv && printf 'tmtintegrator:\\n  log2transformed: true\\n' > results/tmt-integrator-conf.yml" : ''}
     touch results/sample1/psm.tsv
     touch results/sample1/protein.tsv

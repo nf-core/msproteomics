@@ -87,4 +87,5 @@ workflow FRAGPIPE_HEADLESS_WF {
     combined_protein = FRAGPIPEHEADLESS.out.combined_protein  // path: combined_protein.tsv
     combined_peptide = FRAGPIPEHEADLESS.out.combined_peptide  // path: combined_peptide.tsv
     combined_ion     = FRAGPIPEHEADLESS.out.combined_ion      // path: combined_ion.tsv
+    msstats          = FRAGPIPEHEADLESS.out.msstats           // path: root-level IonQuant msstats.csv
 }

@@ -54,6 +54,15 @@ class TestMsstatsParameters(unittest.TestCase):
         self.assertEqual(entry["enum"], ["all", "top3", "topN", "highQuality"])
         self.assertIn(entry["default"], entry["enum"])
 
+    def test_dataprocess_options_match_msstats_plfq(self):
+        # bin/msstats_plfq.R dataprocess_options accepts these; quantile is left out (preprocessCore pthread failure)
+        normalization = parameter("msstatslfq_normalization")
+        self.assertEqual(normalization["enum"], ["equalizeMedians", "none"])
+        self.assertEqual(normalization["default"], "equalizeMedians")
+        self.assertIs(parameter("msstatslfq_mbimpute")["default"], True)
+        n_top = parameter("msstatslfq_n_top_feature")
+        self.assertEqual((n_top["type"], n_top["default"], n_top["minimum"]), ("integer", 3, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

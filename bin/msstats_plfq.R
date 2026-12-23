@@ -35,7 +35,19 @@ initialize_msstats <- function(usage) {
         # removeOneFeatProts
         args[4] <- FALSE
     }
-    return(args)
+    # The first nine positions are the original CLI. Strip this named option
+    # before interpreting additional positional arguments.
+    input_format <- "openms"
+    option <- which(seq_along(args) > 9L & startsWith(args, "--input-format="))
+    if (length(option)) {
+        if (length(option) > 1L) stop("Specify --input-format only once", call. = FALSE)
+        input_format <- sub("^--input-format=", "", args[option])
+        if (!input_format %in% c("openms", "fragpipe")) {
+            stop("--input-format must be openms or fragpipe", call. = FALSE)
+        }
+        args <- args[-option]
+    }
+    return(list(args = args, input_format = input_format))
 }
 
 #' Handle the number of contrasts in the differential expression analysis.
@@ -230,21 +242,76 @@ get_missing_in_condition <- function(processedData) {
         return(p)
     }
 
+#' Read the dataProcess options from the script's arguments 10 to 12
+#'
+#' MSstats dataProcess normalizes, imputes and selects features per protein before it summarizes runs.
+#' The defaults are MSstats' own (equalizeMedians, MBimpute = TRUE, n_top_feature = 3), so a run that
+#' gives none of these arguments summarizes as before.
+#'
+#' @param args the script's arguments: 10 normalization (equalizeMedians or none), 11 MBimpute
+#'   (true or false), 12 n_top_feature (a positive integer, used with featureSubset = "topN")
+#'
+#' @return list of normalization, MBimpute and n_top_feature for dataProcess
+dataprocess_options <- function(args) {
+    value <- function(i, default) {
+        if (length(args) >= i && !is.na(args[i]) && nzchar(args[i])) args[i] else default
+    }
+    # quantile is left out: preprocessCore's threaded normalize.quantiles in the bioconda build stops with
+    # "return code from pthread_create() is 22". globalStandards needs nameStandards, which is not passed.
+    normalizations <- list(equalizeMedians = "equalizeMedians", none = FALSE)
+    normalization <- value(10, "equalizeMedians")
+    if (!normalization %in% names(normalizations)) {
+        stop(paste0("MSstats normalization '", normalization, "' is not one of ",
+                    paste(names(normalizations), collapse = ", ")), call. = FALSE)
+    }
+    mbimpute <- tolower(value(11, "true"))
+    if (!mbimpute %in% c("true", "false")) {
+        stop(paste0("MSstats MBimpute '", mbimpute, "' is not true or false"), call. = FALSE)
+    }
+    n_top <- value(12, "3")
+    if (!grepl("^[1-9][0-9]*$", n_top)) {
+        stop(paste0("MSstats n_top_feature '", n_top, "' is not a positive integer"), call. = FALSE)
+    }
+    return(list(normalization = normalizations[[normalization]], MBimpute = mbimpute == "true",
+                n_top_feature = as.integer(n_top)))
+}
+
+#' Write MSstats' run-level protein summaries
+#'
+#' One row per protein and run: the log2 abundance (LogIntensities) that groupComparison tests, with the
+#' run's GROUP (condition) and SUBJECT (BioReplicate) and MSstats' per-run counts of measured, missing and
+#' imputed features. Tab-separated, as the comparisons table.
+#'
+#' @param protein_level ProteinLevelData of dataProcess
+#' @param prefix output prefix
+#'
+#' @return the file name written
+write_protein_level <- function(protein_level, prefix) {
+    file <- paste0(prefix, "_protein_level.csv")
+    write.table(protein_level, file = file, quote = FALSE, sep = "\t", row.names = FALSE)
+    return(file)
+}
+
 #' Read the MSstats input table, with the Condition column as text
 #'
 #' @param csv_input path of the MSstats input CSV
+#' @param input_format "openms" for DIA-NN or "fragpipe" for IonQuant
 #'
 #' @return data.frame of the input; Condition keeps names such as T, F or 01 as written
-read_msstats_input <- function(csv_input) {
-    return(read.csv(csv_input, colClasses = c(Condition = "character")))
+read_msstats_input <- function(csv_input, input_format = "openms") {
+    classes <- c(Condition = "character")
+    # IonQuant supplies subject identifiers. Keep labels such as 01 distinct from 1.
+    if (input_format == "fragpipe") classes["BioReplicate"] <- "character"
+    return(read.csv(csv_input, colClasses = classes))
 }
 
 ### End Function Sections
 
 char_to_boolean <- c("true"=TRUE, "false"=FALSE)
-usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ..."
+usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ... [--input-format=openms|fragpipe]"
 
-args <- initialize_msstats(usage = usage)
+cli <- initialize_msstats(usage = usage)
+args <- cli$args
 
 removeOneFeatProts <- args[4]
 if(typeof(removeOneFeatProts) == 'character'){
@@ -281,29 +348,41 @@ if (length(args)<9) {
 csv_input <- args[1]
 contrast_str <- args[2]
 control_str <- args[3]
+# checked before the input is read, so a wrong value stops the task at once
+dataprocess_opts <- dataprocess_options(args)
 
 # read dataframe into MSstats
-data <- read_msstats_input(csv_input)
+data <- read_msstats_input(csv_input, cli$input_format)
 
 # Check for sufficient data before processing
 n_runs <- length(unique(data$Run))
 lvls <- levels(as.factor(data$Condition))
 l <- length(lvls)
 
-if (n_runs < 2 || l < 2) {
-    print(paste0("Insufficient data for statistical analysis: ", n_runs, " run(s), ", l, " condition(s). ",
-                 "MSstats requires at least 2 runs and 2 conditions. Skipping."))
+if (n_runs < 2) {
+    print(paste0("Insufficient data for statistical analysis: ", n_runs, " run(s). ",
+                 "MSstats requires at least 2 runs. Skipping."))
     # Write empty results so downstream processes have expected outputs
     write.csv(data.frame(), file=paste0(args[8], "_comparisons.csv"), row.names=FALSE)
 } else {
 
-quant <- OpenMStoMSstatsFormat(data, removeProtein_with1Feature = removeOneFeatProts, removeFewMeasurements=removeFewMeasurements)
+converter <- switch(cli$input_format,
+                    openms = OpenMStoMSstatsFormat,
+                    fragpipe = MSstatsConvert::FragPipetoMSstatsFormat)
+quant <- converter(data, removeProtein_with1Feature = removeOneFeatProts,
+                   removeFewMeasurements = removeFewMeasurements)
 
 # process data
-processed.quant <- dataProcess(quant, censoredInt = 'NA', featureSubset = args[6], summaryMethod = args[7])
+processed.quant <- dataProcess(quant, censoredInt = 'NA', featureSubset = args[6], summaryMethod = args[7],
+                               normalization = dataprocess_opts$normalization,
+                               MBimpute = dataprocess_opts$MBimpute,
+                               n_top_feature = dataprocess_opts$n_top_feature)
+write_protein_level(processed.quant$ProteinLevelData, args[8])
 
-if (l == 1) {
-    print("Only one condition found. No contrasts to be tested. If this is not the case, please check your experimental design.")
+if (l < 2) {
+    print(paste0("Only ", l, " condition found: protein-level summaries written, no contrasts to test. ",
+                 "If this is not the case, please check your experimental design."))
+    write.csv(data.frame(), file=paste0(args[8], "_comparisons.csv"), row.names=FALSE)
 } else {
     contrast_mat <- parse_contrasts(l = l, contrast_str = contrast_str, lvls = lvls)
     print ("Contrasts to be tested:")

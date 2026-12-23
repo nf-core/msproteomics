@@ -258,6 +258,7 @@ workflow FRAGPIPE_QUANT {
     combined_peptide = IONQUANT.out.combined_peptide           // channel: [ val(meta), path(combined_peptide.tsv) ]
     combined_ion     = IONQUANT.out.combined_ions              // channel: [ val(meta), path(combined_ion.tsv) ]
     combined_modified_peptide = IONQUANT.out.combined_modified_peptide  // channel: [ val(meta), path(combined_modified_peptide.tsv) ]
+    msstats          = IONQUANT.out.msstats                    // channel: [ val(meta), path(msstats.csv) ] - label-free IonQuant's MSstats input
     experiment_annotation = IONQUANT.out.experiment_annotation
         .mix(IONQUANT_ISOBARIC.out.experiment_annotation)    // channel: [ val(meta), path(experiment_annotation.tsv) ]
     tmt_abundance    = TMTINTEGRATOR.out.abundance             // channel: [ val(meta), path(abundance_*.tsv) ]

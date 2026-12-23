@@ -90,6 +90,7 @@
                 "fragpipe/ion.tsv",
                 "fragpipe/ionquant.log",
                 "fragpipe/modmasses_ionquant.txt",
+                "fragpipe/msstats.csv",
                 "fragpipe/reprint.int.tsv",
                 "fragpipe/reprint.spc.tsv",
                 "fragpipe/treated_1",
@@ -97,7 +98,7 @@
                 "multiqc_config.yml"
             ]
         ],
-        "timestamp": "2026-10-16T23:00:29.299766708",
+        "timestamp": "2026-12-19T19:19:20.16410769",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

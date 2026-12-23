@@ -24,6 +24,8 @@ nextflow_process {
                     def d = file("\${workDir}/\${g}")
                     d.mkdirs()
                     file("\${d}/psm.tsv").text = "Spectrum\\tPeptide\\nmock\\tPEPTIDE\\n"
+                    // Only the root-level IonQuant table is a valid input.
+                    file("\${d}/msstats.csv").text = "nested"
                     d
                 }
                 def mzml_file = file("\${workDir}/test.mzML")
@@ -53,6 +55,8 @@ nextflow_process {
                 { assert path("${dir}/modmasses_ionquant.txt").text == '15.9949\n42.0106\n57.02146\n' },
                 { assert path(process.out.experiment_annotation[0][1]).readLines() == ['file\tsample\tsample_name\tcondition\treplicate', '/data/a.mzML\tcontrol_1\tcontrol_1\tcontrol\t1'] },
                 { assert !path("${dir}/experiment_annotation.tsv").exists() },
+                { assert path("${dir}/control_1/msstats.csv").text == 'nested' },
+                { assert process.out.msstats.size() == 1 && process.out.msstats[0][1].toString().endsWith('/test_quant/msstats.csv') },
                 // no blank group: no root_group output and no (empty) ionquant_root directory, which
                 // object storage cannot hold (Tower: Missing output file(s) `ionquant_root`)
                 { assert process.out.root_group == [] },
@@ -125,6 +129,7 @@ nextflow_process {
                 """
                 def root = file("\${workDir}/workdir-root")
                 root.mkdirs()
+                file("\${root}/msstats_ptm.csv").text = "PTM only"
                 file("\${root}/psm.tsv").text = "Spectrum\\tPeptide\\nmock\\tPEPTIDE\\n"
                 file("\${root}/protein.tsv").text = "Protein\\nP1\\n"
                 def mzml_file = file("\${workDir}/test.mzML")
@@ -154,6 +159,8 @@ nextflow_process {
                 { assert command.contains('--msstats 0 --annotation <wd>/psm.tsv=<wd>/_annotation.txt --minexps 1') : command },
                 { assert path("${dir}/_annotation.txt").readLines() == ['126 _126', '127N _127N'] },
                 { assert !command.contains('--multidir') },
+                { assert path("${dir}/msstats_ptm.csv").text == 'PTM only' },
+                { assert process.out.msstats == [] },
                 { assert path("${dir}/psm.tsv").exists() && path("${root_group}/workdir-root/psm.tsv").exists() },
                 { assert snapshot(filelist, command, path("${dir}/_annotation.txt").readLines(), process.out.experiment_annotation).match() }
             )

@@ -31,6 +31,7 @@ Used within the FRAGPIPE_QUANT subworkflow and the TMT Label Check workflow for 
 | combined_peptide          | tuple(meta, path) | Combined peptide-level quantification (`combined_peptide.tsv`, optional)                   |
 | combined_modified_peptide | tuple(meta, path) | Combined modified-peptide-level quantification (`combined_modified_peptide.tsv`, optional) |
 | combined_site             | tuple(meta, path) | Combined site-level quantification (`combined_site_*.tsv`, optional)                       |
+| msstats                   | tuple(meta, path) | MSstats input of a label-free pass (`msstats.csv`, with `--msstats 1`, optional)           |
 | all_tsv                   | tuple(meta, path) | All TSV output files                                                                       |
 | license_agreement         | path              | License agreement marker file                                                              |
 | versions_ionquant         | tuple             | IonQuant software version (topic channel)                                                  |

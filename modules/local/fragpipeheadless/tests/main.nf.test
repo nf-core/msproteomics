@@ -41,6 +41,7 @@ nextflow_process {
                 // versions.yml is exactly the two YAML lines (an unterminated here-document left END_VERSIONS in it)
                 { assert path(process.out.versions[0]).readLines() == ['"FRAGPIPEHEADLESS":', '    fragpipe: "24.0"'] },
                 { assert process.out.annotations == [] },
+                { assert process.out.msstats.size() == 1 && process.out.msstats[0].toString().endsWith('/results/msstats.csv') },
                 // MSFragger writes no _uncalibrated.mzML for an mzML input
                 { assert process.out.uncalibrated_mzml == [] },
                 { assert snapshot(
@@ -87,6 +88,7 @@ nextflow_process {
                 { assert process.success },
                 { assert manifest_lines == ["raw_files/plex1/p1.mzML\tplex1\t\tDDA", "raw_files/p2.mzML\t\t\tDDA"] },
                 { assert annotations == ['raw_files/plex1/plex1_annotation.txt': ['126 S1', '127N NA'], 'raw_files/_annotation.txt': ['126 _126', '127N _127N']] },
+                { assert process.out.msstats == [] },
                 { assert snapshot(manifest_lines, annotations).match() }
             )
         }

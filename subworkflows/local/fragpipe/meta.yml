@@ -188,6 +188,11 @@ output:
       description: |
         IonQuant's combined_modified_peptide.tsv, when IonQuant runs (the TMT label check analyses it).
         Structure: [ val(meta), path(combined_modified_peptide.tsv) ]
+  - msstats:
+      type: channel
+      description: |
+        MSstats input of the label-free IonQuant pass (--msstats 1), with FragPipe's Condition and BioReplicate.
+        Structure: [ val(meta), path({msstats.csv,MSstats.csv}) ]
   - ptm_results:
       type: channel
       description: |
