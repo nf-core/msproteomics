@@ -309,9 +309,9 @@ write_protein_level <- function(protein_level, prefix) {
 #'
 #' @return data.frame of the input; Condition keeps names such as T, F or 01 as written
 read_msstats_input <- function(csv_input, input_format = "openms") {
-    classes <- c(Condition = "character")
+    classes <- c(Condition = "character", Run = "character")
     # IonQuant supplies subject identifiers. Keep labels such as 01 distinct from 1.
-    if (input_format == "fragpipe") classes[c("BioReplicate", "Run")] <- "character"
+    if (input_format == "fragpipe") classes["BioReplicate"] <- "character"
     data <- read.csv(csv_input, colClasses = classes)
     if (input_format == "fragpipe") {
         for (field in c("Condition", "BioReplicate", "Run")) {
@@ -326,6 +326,35 @@ read_msstats_input <- function(csv_input, input_format = "openms") {
         }
     }
     return(data)
+}
+
+# MSstatsConvert 1.16.0 removes punctuation from Run before joining the
+# annotation (R/utils_dt_operations.R, .standardizeColnames). Check the
+# original names before that join. Do not renumber runs or alter the inputs.
+original_run_names <- function(runs) {
+    original <- unique(as.character(runs))
+    if (!length(original) || anyNA(original) || any(!nzchar(trimws(original)))) {
+        stop("MSstats requires a nonempty Run for every file.", call. = FALSE)
+    }
+    converted <- gsub("[][ .%/+]", "", gsub("#", "X", original, fixed = TRUE))
+    if (any(!nzchar(converted))) {
+        stop("MSstatsConvert would erase the run name: ", original[which(!nzchar(converted))[1L]], call. = FALSE)
+    }
+    duplicate <- anyDuplicated(converted)
+    if (duplicate) {
+        conflict <- original[converted == converted[duplicate]]
+        stop("MSstatsConvert would merge distinct runs: ", paste(conflict, collapse = ", "),
+             ". Use distinct spectra filenames after punctuation removal.", call. = FALSE)
+    }
+    setNames(original, converted)
+}
+
+restore_run_names <- function(runs, originals) {
+    restored <- unname(originals[as.character(runs)])
+    if (anyNA(restored)) {
+        stop("MSstatsConvert returned an unknown Run: ", runs[which(is.na(restored))[1L]], call. = FALSE)
+    }
+    restored
 }
 
 ### End Function Sections
@@ -384,7 +413,8 @@ if (cli$input_format == "diann") {
 }
 
 # Check for sufficient data before processing
-n_runs <- length(unique(data$Run))
+originals <- original_run_names(data$Run)
+n_runs <- length(originals)
 lvls <- levels(as.factor(data$Condition))
 l <- length(lvls)
 
@@ -405,6 +435,10 @@ if (cli$input_format == "diann") {
     quant <- converter(data, removeProtein_with1Feature = removeOneFeatProts,
                        removeFewMeasurements = removeFewMeasurements)
 }
+
+# Restore the source label before MSstats captures originalRUN, even when
+# features have been filtered out or reordered.
+quant$Run <- restore_run_names(quant$Run, originals)
 
 # process data
 processed.quant <- dataProcess(quant, censoredInt = 'NA', featureSubset = args[6], summaryMethod = args[7],

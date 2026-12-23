@@ -36,6 +36,7 @@ fake_convert <- function(input, annotation, MBR, quantificationColumn,
                          removeProtein_with1Feature, removeFewMeasurements) {
     stopifnot(identical(MBR, expected_mbr), quantificationColumn == "FragmentQuantCorrected",
               !removeProtein_with1Feature, removeFewMeasurements,
+              identical(input$Run, c("002", "001")), identical(annotation$Run, c("001", "002")),
               nrow(input) == 2, all(input$Fragment.Quant.Corrected == "101;200;"),
               all(input$Fragment.Info == "y3;y5;"), all(input$Protein.Names == "P_YEAST"),
               !"Precursor.Quantity" %in% names(input), !"Decoy" %in% names(input),
@@ -120,6 +121,25 @@ dataProcess <- function(quant, censoredInt, featureSubset, summaryMethod, normal
 source(main)
 stop("Native route did not reach dataProcess")
 """
+        )
+
+    def test_native_name_collision_fails_before_conversion(self):
+        self.run_r(
+            MOCK
+            + r"""
+main <- file.path(dirname(commandArgs(trailingOnly = TRUE)[1]), "msstats_plfq.R")
+helper <- commandArgs(trailingOnly = TRUE)[1]
+setwd(tempdir())
+invisible(file.copy(helper, "msstats_diann.R"))
+write_design(c("1\t1\ta.1.mzML\t1\t1", "1\t1\ta1.mzML\t1\t2"), samples)
+invisible(file.copy(design, "experimental_design.tsv"))
+require <- function(...) TRUE
+commandArgs <- function(trailingOnly) {
+    c(report, "pairwise", "", "false", "true", "all", "TMP", "native", "0.05", "--input-format=diann")
+}
+source(main)
+""",
+            "would merge distinct runs: a.1, a1",
         )
 
     def test_invalid_design(self):

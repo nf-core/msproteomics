@@ -151,6 +151,17 @@ class TestInputFormat(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected)
 
+    def test_csv_run_names_are_checked_before_conversion(self):
+        for fmt in ("openms", "fragpipe"):
+            for left, right in (("a.1", "a1"), ("A+B", "AB"), ("a#1", "aX1"), ("A[2]", "A2")):
+                with self.subTest(fmt=fmt, left=left):
+                    result = self.dispatch("--input-format=" + fmt, design=(("A", "1", left), ("B", "2", right)))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f"would merge distinct runs: {left}, {right}", result.stderr)
+            result = self.dispatch("--input-format=" + fmt, design=(("A", "1", "01"), ("B", "2", "1")))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(fmt + "|", result.stdout)
+
     def test_fragpipe_accepts_paired_subjects_and_distinct_run_ids(self):
         result = self.dispatch("--input-format=fragpipe", design=(("A", "007", "01"), ("B", "007", "1")))
         self.assertEqual(result.returncode, 0, result.stderr)
