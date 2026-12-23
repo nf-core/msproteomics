@@ -17,10 +17,10 @@ P3\t32\t8\t16\t16
 P4\t16\t4\t4\t16
 '''
                 input[0] = channel.of(
-                    [[sample:'A1', condition:'A', bioreplicate:1], file('a.mzML')],
-                    [[sample:'A2', condition:'A', bioreplicate:2], file('b.mzML')],
-                    [[sample:'B1', condition:'B', bioreplicate:1], file('c.mzML')],
-                    [[sample:'B2', condition:'B', bioreplicate:2], file('d.mzML')]
+                    [[id:'001', sample:'A1', condition:'A', bioreplicate:11], file('a.mzML')],
+                    [[id:'1', sample:'A2', condition:'A', bioreplicate:42], file('b.mzML')],
+                    [[id:'T-1', sample:'B1', condition:'B', bioreplicate:11], file('c.mzML')],
+                    [[id:'T.1', sample:'B2', condition:'B', bioreplicate:42], file('d.mzML')]
                 )
                 input[1] = channel.of([[id:'report'], matrix])
                 input[2] = 'A'
@@ -36,7 +36,12 @@ P4\t16\t4\t4\t16
             assert lines[0].contains('adj.P.Val')
             assert lines.size() == 5
             assert Math.abs(lines[1].split('\t')[1].toDouble() - 1.5) < 1e-6
-            assert path("${outputDir}/limma/comparison_001.limma.model.txt").text.contains('subject')
+            assert path("${outputDir}/limma/comparison_001.limma.model.txt").text.contains('factor(subject)')
+            def design = path("${outputDir}/limma/comparison_001.design.tsv").readLines()
+            assert design[1] == '001\t0\t11\tA\tA1\ta.mzML'
+            assert design[2] == '1\t0\t42\tA\tA2\tb.mzML'
+            assert design[3] == 'T-1\t1\t11\tB\tB1\tc.mzML'
+            assert path("${outputDir}/limma/comparison_001.log2.tsv").readLines()[0] == 'probe_id\t001\t1\tT-1\tT.1'
         }
     }
 
@@ -52,12 +57,12 @@ P3\t16\t8\t16\t32\t16\t8
 P4\t16\t4\t4\t16\t16\t4
 '''
                 input[0] = channel.of(
-                    [[sample:'A1', condition:'01', bioreplicate:1], file('a.mzML')],
-                    [[sample:'A2', condition:'01', bioreplicate:2], file('b.mzML')],
-                    [[sample:'B1', condition:'1', bioreplicate:3], file('c.mzML')],
-                    [[sample:'B2', condition:'1', bioreplicate:4], file('d.mzML')],
-                    [[sample:'C1', condition:'WT-1', bioreplicate:5], file('e.mzML')],
-                    [[sample:'C2', condition:'WT-1', bioreplicate:6], file('f.mzML')]
+                    [[id:'a', sample:'A1', condition:'01', bioreplicate:1], file('a.mzML')],
+                    [[id:'b', sample:'A2', condition:'01', bioreplicate:2], file('b.mzML')],
+                    [[id:'c', sample:'B1', condition:'1', bioreplicate:3], file('c.mzML')],
+                    [[id:'d', sample:'B2', condition:'1', bioreplicate:4], file('d.mzML')],
+                    [[id:'e', sample:'C1', condition:'WT-1', bioreplicate:5], file('e.mzML')],
+                    [[id:'f', sample:'C2', condition:'WT-1', bioreplicate:6], file('f.mzML')]
                 )
                 input[1] = channel.of([[id:'report'], matrix])
                 input[2] = ''

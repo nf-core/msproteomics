@@ -175,7 +175,7 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
 
 With `--mode diann --diann_limma`, each comparison in `limma/` has a numbered prefix such as `comparison_001`.
 
-- `*.design.tsv` maps the matrix columns to the original sample, condition, subject and prepared file. Treatment 1 is the target, 0 is the reference. The subject ID has an `s` prefix so limma treats it as categorical.
+- `*.design.tsv` uses the samplesheet spectra file stem as `experiment_accession` and as the corresponding matrix column. The design records the sample, condition, original `bioreplicate` in `subject` and prepared filename in `run`. Treatment 1 is the target, 0 is the reference.
 - `*.log2.tsv` contains the tested DIA-NN protein groups (`probe_id`) and log₂ intensities. Missing entries are `NA`.
 - `*.limma.results.tsv` gives log₂ fold changes (`logFC`, target minus reference), moderated test statistics, raw p-values and Benjamini–Hochberg adjusted p-values (`adj.P.Val`).
 - `*.limma.model.txt`, `*.MArrayLM.limma.rds`, `*.limma.mean_difference.png` and `*.R_sessionInfo.log` provide the formula, fitted model, mean-difference plot and software versions.

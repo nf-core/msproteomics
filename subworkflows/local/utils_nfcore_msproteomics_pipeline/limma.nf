@@ -58,5 +58,5 @@ def limmaDesign(rows, reference, contrasts) {
     pairs.eachWithIndex { pair, index ->
         comparisons << pair + [id: String.format('comparison_%03d', index + 1), paired: paired]
     }
-    return [formula: paired ? '~ treatment + subject' : '~ treatment', comparisons: comparisons]
+    return [formula: paired ? '~ treatment + factor(subject)' : '~ treatment', comparisons: comparisons]
 }

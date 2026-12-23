@@ -16,7 +16,7 @@ workflow DIANN_LIMMA {
     ch_design = ch_rows.map { rows -> limmaDesign(rows, reference, contrasts) }
     ch_runs = ch_rows.map { rows ->
         rows.collect { meta, name ->
-            [run: name, sample: meta.sample, condition: meta.condition, subject: meta.bioreplicate]
+            [id: meta.id, run: name, sample: meta.sample, condition: meta.condition, subject: meta.bioreplicate]
         }
     }
     LIMMA_PREPARE(
