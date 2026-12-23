@@ -356,15 +356,17 @@ workflow MSPROTEOMICS_FRAGPIPE {
                 .map { files -> fragpipeMsstatsFile(files) },
             params.contrasts,
             params.ref_condition ?: '',
-            params.msstats_remove_one_feat_prot,
+            params.msstats_remove_one_feat_prot == null ? false : params.msstats_remove_one_feat_prot,
             params.msstatslfq_removeFewMeasurements,
-            params.msstatslfq_feature_subset_protein,
+            params.msstatslfq_feature_subset_protein ?: 'all',
             params.msstatslfq_quant_summary_method,
             params.msstats_threshold,
             params.msstatslfq_normalization,
             params.msstatslfq_mbimpute,
             params.msstatslfq_n_top_feature,
-            'fragpipe'
+            'fragpipe',
+            [],
+            false
         )
     }
     // Proteomics QC report (pmultiqc FragPipe plugin); multiqc_config.yml is staged with the results (ext.args --config)

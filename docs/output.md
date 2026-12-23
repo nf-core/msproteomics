@@ -184,7 +184,7 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
 </details>
 
 [MSstats](https://www.bioconductor.org/packages/release/bioc/html/MSstats.html) provides statistical analysis for quantitative proteomics experiments.
-It is skipped with `--skip_post_msstats`.
+In DIA-NN mode, both [MSstats input choices](usage.md#msstats-input-for-dia-nn) retain the `experimental_design_msstats_in` result prefix. The exported quantms precursor CSV is the statistical input only with `--diann_msstats_input quantms`. Use `--skip_post_msstats` to skip MSstats in DIA-NN mode.
 `--msstatslfq_normalization`, `--msstatslfq_mbimpute` and `--msstatslfq_n_top_feature` set the normalization, the imputation of missing feature intensities and the `topN` feature count of the run-level summaries.
 In `--mode fragpipe`, `--fragpipe_msstats` reads IonQuant's root-level `msstats.csv` (in `fragpipe/results/` in headless mode). The comparison file uses the input stem, for example `msstats_comparisons.csv`.
 
