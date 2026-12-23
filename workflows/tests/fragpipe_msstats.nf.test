@@ -78,6 +78,36 @@ nextflow_workflow {
         }
     }
 
+    test("msstats - distinct experiments mapping to one condition fail before any task even with different bioreplicates") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            params {
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/samplesheet.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+                    .replace('control,control,1,DDA', 'control,A-B,1,DDA')
+                    .replace('control,control,2,DDA', 'control,A_B,2,DDA')
+                input             = ss.toString()
+                database          = "${fixtures}/test.fasta"
+                fragpipe_workflow = "${fixtures}/fragpipe_workflows/LFQ-MBR.workflow"
+                fragpipe_mode     = 'pipeline'
+                fragpipe_msstats  = true
+                outdir            = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert workflow.trace.tasks().size() == 0 },
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains("--fragpipe_msstats: FragPipe maps both 'A-B' and 'A_B' to 'A_B'") } : (workflow.stdout + workflow.stderr) }
+            )
+        }
+    }
+
     test("msstats - off by default in FragPipe mode") {
         options "-stub"
         tag "stub"
@@ -88,6 +118,8 @@ nextflow_workflow {
                 def ss = new File("${outputDir}/samplesheet.csv")
                 ss.parentFile.mkdirs()
                 ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+                    .replace('control,control,1,DDA', 'control,A-B,1,DDA')
+                    .replace('control,control,2,DDA', 'control,A_B,2,DDA')
                     .replace('treated,treated,2,DDA', 'treated,treated,,DDA')
                 input             = ss.toString()
                 database          = "${fixtures}/test.fasta"

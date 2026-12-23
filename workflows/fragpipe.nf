@@ -31,7 +31,7 @@ include { TMTANNDATA  } from '../modules/local/tmtanndata/main'
 include { MSSTATSLFQ as MSSTATS } from '../modules/local/msstatslfq/main'
 
 // FragPipe utilities
-include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; fragpipeMsstats; fragpipeMsstatsFile; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; fragpipeExperiment; fragpipeMsstats; fragpipeMsstatsFile; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -78,10 +78,17 @@ workflow MSPROTEOMICS_FRAGPIPE {
     def run_msstats = fragpipeMsstats(params.fragpipe_msstats, params.tmt_mode, workflow_props)
     if (run_msstats) {
         // IonQuant reads both labels from the report folder. Neither sample nor condition supplies a missing value.
+        def experiment_names = [:]
         spectra_files.each { meta, spectra ->
             if (!meta.experiment?.trim() || meta.bioreplicate == null) {
                 error("--fragpipe_msstats requires experiment and bioreplicate for every spectra file. Check the samplesheet row for ${spectra.name}.")
             }
+            // Compare experiment names before adding the replicate suffix, which can hide a shared condition.
+            def name = fragpipeExperiment(meta.experiment)
+            if (experiment_names.containsKey(name) && experiment_names[name] != meta.experiment) {
+                error("--fragpipe_msstats: FragPipe maps both '${experiment_names[name]}' and '${meta.experiment}' to '${name}'. Give the experiments distinct names in the samplesheet.")
+            }
+            experiment_names[name] = meta.experiment
         }
     }
     // checks that can stop the run come before the first channel operator (see workflows/diann.nf)
