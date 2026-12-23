@@ -28,6 +28,7 @@ DIA workflow (`--mode diann`):
 - [File preparation](#file-preparation) - decompression logs, converted, indexed and peak-picked spectra
 - [DIA-NN](#dia-nn) - in-silico library, preliminary analysis, empirical library and final quantification
 - [quantms-utils](#quantms-utils) - DIA-NN configuration, mzML statistics and mzTab conversion
+- [limma](#limma) - Optional DIA-NN protein group comparisons
 - [MSstats](#msstats) - MSstats LFQ analysis
 - [IQ](#iq) - MaxLFQ protein quantification
 - [pmultiqc](#pmultiqc) - proteomics QC report
@@ -169,6 +170,15 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
   - `mztab/`: mzTab, MSstats and Triqler inputs converted from the DIA-NN report (`*.mzTab`, `*_msstats_in.csv`, `*_triqler_in.tsv`, `experimental_design_*`).
 
 </details>
+
+### limma
+
+With `--mode diann --diann_limma`, each comparison in `limma/` has a numbered prefix such as `comparison_001`.
+
+- `*.design.tsv` maps the matrix columns to the original sample, condition, subject and prepared file. Treatment 1 is the target, 0 is the reference. The subject ID has an `s` prefix so limma treats it as categorical.
+- `*.log2.tsv` contains the tested DIA-NN protein groups (`probe_id`) and log₂ intensities. Missing entries are `NA`.
+- `*.limma.results.tsv` gives log₂ fold changes (`logFC`, target minus reference), moderated test statistics, raw p-values and Benjamini–Hochberg adjusted p-values (`adj.P.Val`).
+- `*.limma.model.txt`, `*.MArrayLM.limma.rds`, `*.limma.mean_difference.png` and `*.R_sessionInfo.log` provide the formula, fitted model, mean-difference plot and software versions.
 
 ### MSstats
 

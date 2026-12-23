@@ -75,6 +75,28 @@ For conditions `1`, `2` and `3`, `--contrasts '(2+3)/2-1'` compares the average 
 A divisor is always a number. When both operands of `*` are numeric condition names, the first is the weight, so `2*3` means twice group `3`.
 Unknown conditions, malformed expressions and non-finite weights stop the MSstats step.
 
+#### Optional DIA-NN limma comparisons
+
+Enable `--mode diann --diann_limma` to analyse DIA-NN's final protein group MaxLFQ matrix with [limma](https://bioconductor.org/packages/limma/).
+This runs alongside MSstats. Use `--skip_post_msstats` to skip MSstats independently.
+The input is the native DIA-NN matrix, so IQ thresholds and any filtering applied only in MSstats or IQ do not affect these tests.
+
+Give each sample a single run and each row an explicit `bioreplicate` subject ID.
+Use at least two conditions with two or more subjects each.
+For independent samples, use subject IDs unique across the experiment.
+For paired samples, use the same set of subject IDs once per condition. The model includes a fixed subject effect.
+Partial pairing, multiple fractions or injections per sample, and multiple runs of a subject within a condition are unsupported.
+
+By default each pair is tested separately, with the alphabetically first condition as the target.
+Use `--ref_condition control` to compare each other condition against control, or `--contrasts 'treated-control;recovery-control'` for specific comparisons.
+Positive log₂ fold changes mean higher abundance in the target (left) condition.
+Use spaces around the minus sign to separate hyphenated names. Ambiguous names and weighted contrasts are unsupported.
+
+The pipeline matches matrix columns to prepared run filenames or stems.
+It log₂ transforms finite positive intensities, leaves missing or nonpositive values missing and performs no imputation or additional normalization.
+Each protein group needs at least two observed subjects per condition, or at least two complete pairs. For a paired test both entries of an incomplete pair are excluded for that protein.
+The [nf-core limma module](https://nf-co.re/modules/limma_differential/) fits each comparison with `lmFit`, `contrasts.fit` and `eBayes`. Benjamini–Hochberg adjustment is applied across the tested protein groups within each comparison.
+
 `--mode fragpipe` takes `.raw`, `.mzML` and Bruker `.d` LC-MS files and stops with an error on anything else (FragPipe 24.0 itself reads no compressed files).
 Each Thermo `.raw` is converted to mzML with ThermoRawFileParser (`FRAGPIPE_RAW_TO_MZML`) before FragPipe runs, in both `--fragpipe_mode` values and the TMT label check: FragPipe never gets a `.raw`, because Thermo RawFileReader (batmass-io under Mono) misreads a staged symlink ("No open raw file", 0 scans). A Bruker `.d` goes to MSFragger as given (it needs the `.d` for ion mobility).
 FragPipe workflows group files like FragPipe's `InputLcmsFile.getGroup()`.

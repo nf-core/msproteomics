@@ -13,6 +13,7 @@ include { GENERATESDRFFROMSAMPLESHEET } from '../modules/local/generatesdrffroms
 include { FILE_PREPARATION       } from '../subworkflows/local/file_preparation/main'
 include { DIA_PROTEOMICS_ANALYSIS } from '../subworkflows/nf-core/dia_proteomics_analysis/main'
 include { MSSTATSLFQ as MSSTATS } from '../modules/local/msstatslfq/main'
+include { DIANN_LIMMA            } from '../subworkflows/local/diann_limma/main'
 include { IQ                     } from '../modules/local/iq/main'
 include { PMULTIQC               } from '../modules/bigbio/pmultiqc/main'
 include { QPX_DIANN              } from '../modules/bigbio/qpx/diann/main'
@@ -113,6 +114,15 @@ workflow MSPROTEOMICS_DIANN {
     // Post-processing
     ch_diann_report = DIA_PROTEOMICS_ANALYSIS.out.diann_report.map { _meta, report -> report }
     IQ(ch_diann_report, params.diann_maxlfq_q, params.diann_maxlfq_pgq, params.contaminant_pattern ?: '')
+
+    if (params.diann_limma) {
+        DIANN_LIMMA(
+            FILE_PREPARATION.out.results,
+            DIA_PROTEOMICS_ANALYSIS.out.pg_matrix,
+            params.ref_condition ?: '',
+            params.contrasts
+        )
+    }
 
     if (!params.skip_post_msstats) {
         // Both inputs are single-study tables. Only the native converter needs the design.

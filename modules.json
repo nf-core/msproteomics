@@ -29,6 +29,11 @@
                         "installed_by": ["dia_proteomics_analysis"],
                         "patch": "modules/nf-core/diann/diann.diff"
                     },
+                    "limma/differential": {
+                        "branch": "master",
+                        "git_sha": "550a039da7b835ca05fb1061194778a3c24f5c7e",
+                        "installed_by": ["modules"]
+                    },
                     "multiqc": {
                         "branch": "master",
                         "git_sha": "98403d15b0e50edae1f3fec5eae5e24982f1fade",
