@@ -29,6 +29,7 @@ nextflow_process {
                 input[8] = 'equalizeMedians'
                 input[9] = true
                 input[10] = 3
+                input[11] = 'openms'
                 """
             }
         }

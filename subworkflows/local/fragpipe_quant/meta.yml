@@ -73,6 +73,11 @@ output:
       description: |
         Combined modified peptide quantification table from IonQuant.
         Structure: [ val(meta), path(combined_modified_peptide.tsv) ]
+  - msstats:
+      type: channel
+      description: |
+        MSstats input of the label-free IonQuant pass (--msstats 1), with FragPipe's Condition and BioReplicate.
+        Structure: [ val(meta), path({msstats.csv,MSstats.csv}) ]
   - experiment_annotation:
       type: channel
       description: |

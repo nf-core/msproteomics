@@ -68,6 +68,11 @@ output:
       description: |
         Combined ion-level quantification across all samples.
         Structure: path(combined_ion.tsv)
+  - msstats:
+      type: file
+      description: |
+        MSstats input of the label-free IonQuant pass.
+        Structure: path(results/{msstats.csv,MSstats.csv})
 authors:
   - "@dongzehe"
 maintainers:

@@ -35,7 +35,19 @@ initialize_msstats <- function(usage) {
         # removeOneFeatProts
         args[4] <- FALSE
     }
-    return(args)
+    # The first nine positions are the original CLI. Strip this named option
+    # before interpreting additional positional arguments.
+    input_format <- "openms"
+    option <- which(seq_along(args) > 9L & startsWith(args, "--input-format="))
+    if (length(option)) {
+        if (length(option) > 1L) stop("Specify --input-format only once", call. = FALSE)
+        input_format <- sub("^--input-format=", "", args[option])
+        if (!input_format %in% c("openms", "fragpipe")) {
+            stop("--input-format must be openms or fragpipe", call. = FALSE)
+        }
+        args <- args[-option]
+    }
+    return(list(args = args, input_format = input_format))
 }
 
 #' Handle the number of contrasts in the differential expression analysis.
@@ -283,18 +295,23 @@ write_protein_level <- function(protein_level, prefix) {
 #' Read the MSstats input table, with the Condition column as text
 #'
 #' @param csv_input path of the MSstats input CSV
+#' @param input_format "openms" for DIA-NN or "fragpipe" for IonQuant
 #'
 #' @return data.frame of the input; Condition keeps names such as T, F or 01 as written
-read_msstats_input <- function(csv_input) {
-    return(read.csv(csv_input, colClasses = c(Condition = "character")))
+read_msstats_input <- function(csv_input, input_format = "openms") {
+    classes <- c(Condition = "character")
+    # IonQuant supplies subject identifiers. Keep labels such as 01 distinct from 1.
+    if (input_format == "fragpipe") classes["BioReplicate"] <- "character"
+    return(read.csv(csv_input, colClasses = classes))
 }
 
 ### End Function Sections
 
 char_to_boolean <- c("true"=TRUE, "false"=FALSE)
-usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ..."
+usage <- "Rscript msstats_plfq.R input.csv [list of contrasts or 'pairwise'] [default control condition or ''] ... [--input-format=openms|fragpipe]"
 
-args <- initialize_msstats(usage = usage)
+cli <- initialize_msstats(usage = usage)
+args <- cli$args
 
 removeOneFeatProts <- args[4]
 if(typeof(removeOneFeatProts) == 'character'){
@@ -335,7 +352,7 @@ control_str <- args[3]
 dataprocess_opts <- dataprocess_options(args)
 
 # read dataframe into MSstats
-data <- read_msstats_input(csv_input)
+data <- read_msstats_input(csv_input, cli$input_format)
 
 # Check for sufficient data before processing
 n_runs <- length(unique(data$Run))
@@ -349,7 +366,11 @@ if (n_runs < 2) {
     write.csv(data.frame(), file=paste0(args[8], "_comparisons.csv"), row.names=FALSE)
 } else {
 
-quant <- OpenMStoMSstatsFormat(data, removeProtein_with1Feature = removeOneFeatProts, removeFewMeasurements=removeFewMeasurements)
+converter <- switch(cli$input_format,
+                    openms = OpenMStoMSstatsFormat,
+                    fragpipe = MSstatsConvert::FragPipetoMSstatsFormat)
+quant <- converter(data, removeProtein_with1Feature = removeOneFeatProts,
+                   removeFewMeasurements = removeFewMeasurements)
 
 # process data
 processed.quant <- dataProcess(quant, censoredInt = 'NA', featureSubset = args[6], summaryMethod = args[7],

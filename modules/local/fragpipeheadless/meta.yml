@@ -57,6 +57,11 @@ output:
         type: file
         description: Combined ion report across all experiments
         pattern: "results/combined_ion.tsv"
+  msstats:
+    - "results/{msstats.csv,MSstats.csv}":
+        type: file
+        description: Label-free IonQuant input to MSstats in the root of the FragPipe results directory
+        pattern: "results/{msstats.csv,MSstats.csv}"
   manifest:
     - manifest.fp-manifest:
         type: file

@@ -86,6 +86,7 @@
                         "ion.tsv",
                         "ionquant.log",
                         "modmasses_ionquant.txt",
+                        "msstats.csv",
                         "reprint.int.tsv",
                         "reprint.spc.tsv"
                     ]
@@ -95,9 +96,9 @@
                 
             ]
         ],
-        "timestamp": "2026-10-06T20:02:33.755578741",
+        "timestamp": "2026-12-19T19:18:27.807586464",
         "meta": {
-            "nf-test": "0.9.3",
+            "nf-test": "0.9.5",
             "nextflow": "25.10.4"
         }
     },

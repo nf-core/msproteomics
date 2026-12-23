@@ -57,6 +57,7 @@
                     "experiment_annotation.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                     "fragpipe-files.fp-manifest:md5,d41d8cd98f00b204e9800998ecf8427e",
                     "fragpipe.workflow:md5,d41d8cd98f00b204e9800998ecf8427e",
+                    "msstats.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
                     "protein.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                     "psm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ]
@@ -71,7 +72,7 @@
                 "combined_ion.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
             ]
         ],
-        "timestamp": "2026-10-16T19:59:29.678291391",
+        "timestamp": "2026-12-19T18:45:49.600737408",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

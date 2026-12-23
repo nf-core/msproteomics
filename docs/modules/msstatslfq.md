@@ -6,13 +6,13 @@ Statistical analysis of label-free quantification data using MSstats.
 
 MSSTATSLFQ performs statistical analysis of quantitative mass spectrometry-based proteomics experiments using the MSstats Bioconductor package.
 It runs `msstats_plfq.R` with configurable contrast definitions, reference conditions, and quantification parameters to produce CSV results and optional PDF plots.
-This module fits at the end of the DIA pipeline for downstream statistical analysis of quantified proteins.
+The DIA-NN and FragPipe workflows select the input converter before running the same downstream analysis.
 
 ## Inputs
 
 | Channel                 | Type | Description                                           |
 | ----------------------- | ---- | ----------------------------------------------------- |
-| msstats_csv_input       | path | MSstats-formatted CSV from the DIA analysis           |
+| msstats_csv_input       | path | MSstats input: DIA `msstats_in.csv` or IonQuant's CSV |
 | contrasts               | val  | Pairwise comparisons or an explicit list of contrasts |
 | ref_condition           | val  | Reference condition, or an empty string if unset      |
 | remove_one_feat_prot    | val  | Whether to remove proteins with one feature           |
@@ -23,6 +23,7 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 | normalization           | val  | `dataProcess` normalization: `equalizeMedians`/`none` |
 | mbimpute                | val  | Whether `dataProcess` imputes missing intensities     |
 | n_top_feature           | val  | Features per protein with featureSubset `topN`        |
+| input_format            | val  | `openms` for DIA-NN or `fragpipe` for IonQuant        |
 
 ## Outputs
 
@@ -61,6 +62,9 @@ With `highQuality`, MSstats flags uninformative features and outliers. The pipel
 
 In `--mode diann`, `workflows/diann.nf` calls this module as `MSSTATS` unless `--skip_post_msstats` is set.
 The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the ten pipeline parameters above as values.
+In `--mode fragpipe`, enabling `--fragpipe_msstats` passes the label-free IonQuant table from either FragPipe execution mode to `MSSTATS`.
+The module passes `--input-format=fragpipe` to `msstats_plfq.R` for IonQuant and uses [`MSstatsConvert::FragPipetoMSstatsFormat()`](https://fragpipe.nesvilab.org/docs/tutorial_msstats.html). It reads the supplied condition and biological replicate identifiers as text to preserve leading zeros.
+For the DIA-NN table prepared by `diann2mztab`, the module passes `--input-format=openms` and uses `OpenMStoMSstatsFormat()`. Direct calls to the script that omit this option retain the OpenMS converter.
 
 ## References
 

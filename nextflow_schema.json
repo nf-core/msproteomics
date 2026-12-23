@@ -614,6 +614,13 @@
                     "description": "Skip post-MSstats analysis (volcano plots, etc.).",
                     "fa_icon": "fas fa-forward"
                 },
+                "fragpipe_msstats": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "In `--mode fragpipe`, run MSstats on the `msstats.csv` that label-free IonQuant writes.",
+                    "help_text": "MSstats summarizes proteins and tests the contrasts of `--contrasts` / `--ref_condition` with the MSstats options of `--mode diann`; results go to `<outdir>/msstats`. Condition and BioReplicate are the ones FragPipe writes in `msstats.csv`, so contrasts name those conditions. A TMT run, the TMT label check, or a workflow without `ionquant.run-ionquant=true` stops before any task.",
+                    "fa_icon": "fas fa-chart-bar"
+                },
                 "msstatslfq_removeFewMeasurements": {
                     "type": "boolean",
                     "default": true,

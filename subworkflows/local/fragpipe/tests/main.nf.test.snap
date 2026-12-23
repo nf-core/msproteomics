@@ -279,6 +279,7 @@
                         "ion.tsv",
                         "ionquant.log",
                         "modmasses_ionquant.txt",
+                        "msstats.csv",
                         "reprint.int.tsv",
                         "reprint.spc.tsv",
                         "test_sample"
@@ -289,7 +290,7 @@
                 
             ]
         ],
-        "timestamp": "2026-10-15T14:33:35.883971862",
+        "timestamp": "2026-12-19T19:15:01.442569893",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"
@@ -437,6 +438,7 @@
                         "ion.tsv",
                         "ionquant.log",
                         "modmasses_ionquant.txt",
+                        "msstats.csv",
                         "reprint.int.tsv",
                         "reprint.spc.tsv",
                         "test_sample"
@@ -447,7 +449,7 @@
                 
             ]
         ],
-        "timestamp": "2026-10-15T14:32:04.225369471",
+        "timestamp": "2026-12-19T19:13:22.219588094",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

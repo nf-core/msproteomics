@@ -115,6 +115,14 @@ output:
           type: file
           description: "Combined site-level quantification across samples"
           pattern: "combined_site_*.tsv"
+  msstats:
+    - - "meta":
+          type: map
+          description: "Groovy Map containing sample information"
+      - "${prefix}/{msstats.csv,MSstats.csv}":
+          type: file
+          description: "MSstats input of a label-free pass (--msstats 1), with FragPipe's Condition and BioReplicate"
+          pattern: "{msstats.csv,MSstats.csv}"
   all_tsv:
     - - "meta":
           type: map

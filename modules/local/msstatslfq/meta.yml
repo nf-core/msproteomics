@@ -15,7 +15,7 @@ input:
   - msstats_csv_input:
       type: file
       description: MSstats input file with analysis results for statistical downstream analysis in MSstats.
-      pattern: "out_msstats.csv"
+      pattern: "*.csv"
       ontologies: []
   - contrasts:
       type: string
@@ -47,6 +47,9 @@ input:
   - n_top_feature:
       type: integer
       description: Number of features retained per protein when feature_subset_protein is topN.
+  - input_format:
+      type: string
+      description: Use openms for the converted DIA-NN table or fragpipe for label-free IonQuant output.
 output:
   pdf:
     - "*.pdf":

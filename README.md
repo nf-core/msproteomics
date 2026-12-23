@@ -26,7 +26,7 @@ It accepts raw instrument data with a CSV samplesheet and produces quantified pr
 The pipeline supports multiple acquisition strategies through dedicated workflow types:
 
 - **DIA** (Data-Independent Acquisition) -- analyzed with [DIA-NN](https://github.com/vdemichev/DiaNN), with optional MSstats and MaxLFQ quantification
-- **DDA LFQ** (Data-Dependent Acquisition, Label-Free Quantification) -- analyzed with the [FragPipe](https://fragpipe.nesvilab.org/) computational platform (MSFragger, MSBooster, Percolator, IonQuant)
+- **DDA LFQ** (Data-Dependent Acquisition, Label-Free Quantification) -- analyzed with the [FragPipe](https://fragpipe.nesvilab.org/) computational platform (MSFragger, MSBooster, Percolator, IonQuant), with optional MSstats (`--fragpipe_msstats`)
 - **TMT Label Check** -- TMT labeling efficiency QC using FragPipe search followed by label incorporation analysis
 - **Generic FragPipe** -- fully configurable FragPipe workflows driven by `.workflow` files
 

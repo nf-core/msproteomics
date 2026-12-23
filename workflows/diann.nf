@@ -126,7 +126,8 @@ workflow MSPROTEOMICS_DIANN {
             params.msstats_threshold,
             params.msstatslfq_normalization,
             params.msstatslfq_mbimpute,
-            params.msstatslfq_n_top_feature
+            params.msstatslfq_n_top_feature,
+            'openms'
         )
     }
 
