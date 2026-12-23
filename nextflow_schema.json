@@ -594,8 +594,7 @@
             "properties": {
                 "msstats_remove_one_feat_prot": {
                     "type": "boolean",
-                    "default": true,
-                    "description": "Remove proteins with only one feature in MSstats.",
+                    "description": "Remove proteins with only one feature in MSstats. Defaults to true for DIA-NN and false for IonQuant.",
                     "fa_icon": "fas fa-filter"
                 },
                 "ref_condition": {
@@ -615,6 +614,22 @@
                     "description": "Significance threshold for MSstats.",
                     "fa_icon": "fas fa-less-than"
                 },
+                "diann_msstats_input": {
+                    "type": "string",
+                    "default": "diann",
+                    "enum": ["diann", "quantms"],
+                    "description": "Select the MSstats input in DIA-NN mode. Use diann for corrected fragment intensities, or quantms for precursor quantities.",
+                    "help_text": "The native converter requires a single fraction and a matching experimental design. Choose quantms for fractionated data or to reproduce the earlier precursor analysis.",
+                    "fa_icon": "fas fa-table"
+                },
+                "diann_msstats_mbr": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Use library q-values for the two-pass DIA-NN report in the native MSstats converter.",
+                    "help_text": "Set false to use global q-values for reports generated without match between runs. This setting does not change the DIA-NN search.",
+                    "fa_icon": "fas fa-filter",
+                    "hidden": true
+                },
                 "skip_post_msstats": {
                     "type": "boolean",
                     "default": false,
@@ -625,7 +640,7 @@
                     "type": "boolean",
                     "default": false,
                     "description": "In `--mode fragpipe`, run MSstats on the `msstats.csv` that label-free IonQuant writes.",
-                    "help_text": "MSstats summarizes proteins and tests the contrasts of `--contrasts` / `--ref_condition` with the MSstats options of `--mode diann`; results go to `<outdir>/msstats`. Condition and BioReplicate are the ones FragPipe writes in `msstats.csv`, so contrasts name those conditions. A TMT run, the TMT label check, or a workflow without `ionquant.run-ionquant=true` stops before any task.",
+                    "help_text": "Supply `experiment` and `bioreplicate` for every spectra file. MSstats summarizes proteins and tests the contrasts of `--contrasts` / `--ref_condition` with the MSstats options of `--mode diann`; results go to `<outdir>/msstats`. Condition and BioReplicate are the ones FragPipe writes in `msstats.csv`, so contrasts name those conditions. A TMT run, the TMT label check, or a workflow without `ionquant.run-ionquant=true` stops before any task.",
                     "fa_icon": "fas fa-chart-bar"
                 },
                 "msstatslfq_removeFewMeasurements": {
@@ -637,8 +652,7 @@
                 },
                 "msstatslfq_feature_subset_protein": {
                     "type": "string",
-                    "default": "top3",
-                    "description": "MSstats dataProcess featureSubset: the features summarised per protein (all, top3, topN or highQuality).",
+                    "description": "MSstats features per protein. Defaults to all for native DIA-NN and IonQuant, top3 for quantms.",
                     "help_text": "Choose all to use all features. top3 selects the three features with the highest average log intensity across runs, and topN the --msstatslfq_n_top_feature highest (3 by default, the same features as top3). With highQuality, MSstats flags uninformative features and outliers and retains them for run-level summarization.",
                     "enum": ["all", "top3", "topN", "highQuality"],
                     "fa_icon": "fas fa-sort-amount-down",

@@ -165,6 +165,25 @@ class TestParseContrasts(unittest.TestCase):
 
 
 @requires_rscript
+class TestRunNames(unittest.TestCase):
+    def test_restore_original_runs_after_reordering_and_filtering(self):
+        code = LOAD_FUNCTIONS + r"""
+original <- c("a.1", "A+B", "01", "1", "run#2", "x[1]", "x 2%", "y/z")
+lookup <- original_run_names(c(original, original[1]))
+stopifnot(identical(restore_run_names(c("01", "a1", "1", "a1", "AB"), lookup),
+                    c("01", "a.1", "1", "a.1", "A+B")))
+stopifnot(inherits(try(restore_run_names("unknown", lookup), silent = TRUE), "try-error"))
+stopifnot(inherits(try(original_run_names("..."), silent = TRUE), "try-error"))
+if (requireNamespace("MSstatsConvert", quietly = TRUE)) {
+    standardize <- getFromNamespace(".standardizeColnames", "MSstatsConvert")
+    stopifnot(identical(restore_run_names(standardize(original), lookup), original))
+}
+"""
+        result = subprocess.run(["Rscript", "--vanilla", "-e", code, str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+@requires_rscript
 class TestReadInput(unittest.TestCase):
     """read_msstats_input keeps the Condition names, so --ref_condition finds its level."""
 

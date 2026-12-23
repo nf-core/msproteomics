@@ -52,7 +52,14 @@ class TestMsstatsParameters(unittest.TestCase):
     def test_feature_subset_is_one_msstats_accepts(self):
         entry = parameter("msstatslfq_feature_subset_protein")
         self.assertEqual(entry["enum"], ["all", "top3", "topN", "highQuality"])
-        self.assertIn(entry["default"], entry["enum"])
+        self.assertNotIn("default", entry)  # chosen per input format in the workflows
+
+    def test_diann_msstats_input(self):
+        entry = parameter("diann_msstats_input")
+        self.assertEqual(entry["enum"], ["diann", "quantms"])
+        self.assertEqual(entry["default"], "diann")
+        self.assertIs(parameter("diann_msstats_mbr")["default"], True)
+        self.assertNotIn("default", parameter("msstats_remove_one_feat_prot"))
 
     def test_dataprocess_options_match_msstats_plfq(self):
         # bin/msstats_plfq.R dataprocess_options accepts these; quantile is left out (preprocessCore pthread failure)
