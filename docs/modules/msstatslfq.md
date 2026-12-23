@@ -6,13 +6,13 @@ Statistical analysis of label-free quantification data using MSstats.
 
 MSSTATSLFQ performs statistical analysis of quantitative mass spectrometry-based proteomics experiments using the MSstats Bioconductor package.
 It runs `msstats_plfq.R` with configurable contrast definitions, reference conditions, and quantification parameters to produce CSV results and optional PDF plots.
-This module fits at the end of the DIA pipeline for downstream statistical analysis of quantified proteins.
+The DIA-NN and FragPipe workflows select the input converter before running the same downstream analysis.
 
 ## Inputs
 
 | Channel                 | Type | Description                                           |
 | ----------------------- | ---- | ----------------------------------------------------- |
-| msstats_csv_input       | path | MSstats-formatted CSV from the DIA analysis           |
+| msstats_csv_input       | path | MSstats input: DIA `msstats_in.csv` or IonQuant's CSV |
 | contrasts               | val  | Pairwise comparisons or an explicit list of contrasts |
 | ref_condition           | val  | Reference condition, or an empty string if unset      |
 | remove_one_feat_prot    | val  | Whether to remove proteins with one feature           |
@@ -20,30 +20,38 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 | feature_subset_protein  | val  | Features used for protein quantification              |
 | quant_summary_method    | val  | Protein summarization method                          |
 | threshold               | val  | Adjusted p-value threshold                            |
+| normalization           | val  | `dataProcess` normalization: `equalizeMedians`/`none` |
+| mbimpute                | val  | Whether `dataProcess` imputes missing intensities     |
+| n_top_feature           | val  | Features per protein with featureSubset `topN`        |
+| input_format            | val  | `openms` for DIA-NN or `fragpipe` for IonQuant        |
 
 ## Outputs
 
 | Channel     | Type | Description                                                                           |
 | ----------- | ---- | ------------------------------------------------------------------------------------- |
 | pdf         | path | Optional MSstats plots (`*.pdf`)                                                      |
-| msstats_csv | path | MSstats result CSV files (`*.csv`)                                                    |
+| msstats_csv | path | `<input>_comparisons.csv` and, with at least 2 runs, `<input>_protein_level.csv`      |
 | log         | path | Log file (`msstats.log`)                                                              |
 | versions    | path | Software versions file (`versions.yml`) with r-base and bioconductor-msstats versions |
 
 ## Parameters
 
-| Parameter                                | Default    | Description                                                        |
-| ---------------------------------------- | ---------- | ------------------------------------------------------------------ |
-| ext.args                                 | ''         | Passed as last positional argument to `msstats_plfq.R`             |
-| params.contrasts                         | `pairwise` | Contrast definitions for statistical testing                       |
-| params.ref_condition                     | -          | Reference condition for contrasts                                  |
-| params.msstats_remove_one_feat_prot      | `true`     | Remove single-feature proteins                                     |
-| params.msstatslfq_removeFewMeasurements  | `true`     | Remove features with few measurements                              |
-| params.msstatslfq_feature_subset_protein | `top3`     | MSstats `featureSubset`: `all`, `top3`, `topN` or `highQuality`    |
-| params.msstatslfq_quant_summary_method   | `TMP`      | MSstats `summaryMethod`: `TMP` (Tukey's median polish) or `linear` |
-| params.msstats_threshold                 | `0.05`     | Significance threshold                                             |
+| Parameter                                | Default           | Description                                                        |
+| ---------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| ext.args                                 | ''                | Appended after the positional arguments of `msstats_plfq.R`        |
+| params.contrasts                         | `pairwise`        | Contrast definitions for statistical testing                       |
+| params.ref_condition                     | -                 | Reference condition for contrasts                                  |
+| params.msstats_remove_one_feat_prot      | `true`            | Remove single-feature proteins                                     |
+| params.msstatslfq_removeFewMeasurements  | `true`            | Remove features with few measurements                              |
+| params.msstatslfq_feature_subset_protein | `top3`            | MSstats `featureSubset`: `all`, `top3`, `topN` or `highQuality`    |
+| params.msstatslfq_quant_summary_method   | `TMP`             | MSstats `summaryMethod`: `TMP` (Tukey's median polish) or `linear` |
+| params.msstats_threshold                 | `0.05`            | Significance threshold                                             |
+| params.msstatslfq_normalization          | `equalizeMedians` | MSstats `normalization`: `equalizeMedians` or `none`               |
+| params.msstatslfq_mbimpute               | `true`            | MSstats `MBimpute`: impute missing feature intensities             |
+| params.msstatslfq_n_top_feature          | `3`               | MSstats `n_top_feature`, used with featureSubset `topN`            |
 
-With `topN`, the pipeline uses the MSstats default of three features (`n_top_feature = 3`), so `topN` and `top3` select the same features.
+With `topN`, MSstats summarizes the `--msstatslfq_n_top_feature` features with the highest mean log intensity (3 by default, the features `top3` selects).
+`quantile` normalization is not offered: preprocessCore's threaded `normalize.quantiles` in the bioconda build stops with `return code from pthread_create() is 22`.
 With `highQuality`, MSstats flags uninformative features and outliers. The pipeline keeps them in run-level summarization because it leaves `remove_uninformative_feature_outlier` at its default of `FALSE`.
 
 ## Container
@@ -53,7 +61,10 @@ With `highQuality`, MSstats flags uninformative features and outliers. The pipel
 ## Usage
 
 In `--mode diann`, `workflows/diann.nf` calls this module as `MSSTATS` unless `--skip_post_msstats` is set.
-The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the seven pipeline parameters above as values.
+The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the ten pipeline parameters above as values.
+In `--mode fragpipe`, enabling `--fragpipe_msstats` passes the label-free IonQuant table from either FragPipe execution mode to `MSSTATS`.
+The module passes `--input-format=fragpipe` to `msstats_plfq.R` for IonQuant and uses [`MSstatsConvert::FragPipetoMSstatsFormat()`](https://fragpipe.nesvilab.org/docs/tutorial_msstats.html). It reads the supplied condition and biological replicate identifiers as text to preserve leading zeros.
+For the DIA-NN table prepared by `diann2mztab`, the module passes `--input-format=openms` and uses `OpenMStoMSstatsFormat()`. Direct calls to the script that omit this option retain the OpenMS converter.
 
 ## References
 

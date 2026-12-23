@@ -454,6 +454,7 @@ workflow FRAGPIPE {
     tmt_config            = FRAGPIPE_QUANT.out.tmt_config                      // channel: [ val(meta), path(tmt-integrator-conf.yml) ]
     tmt_dir               = FRAGPIPE_QUANT.out.tmt_dir                         // channel: [ val(meta), path(tmt-report) ]
     combined_modified_peptide = FRAGPIPE_QUANT.out.combined_modified_peptide   // channel: [ val(meta), path(combined_modified_peptide.tsv) ]
+    msstats               = FRAGPIPE_QUANT.out.msstats                         // channel: [ val(meta), path(msstats.csv) ] - label-free IonQuant's MSstats input
 
     // PTM / glyco outputs
     ptm_results           = FRAGPIPE_GLYCO.out.ptm_results                     // channel: [ val(meta), path(ptm-shepherd-output) ]

@@ -1,0 +1,138 @@
+// MSstats of MSPROTEOMICS_FRAGPIPE (stub), see fragpipeMsstats: --fragpipe_msstats sends the msstats.csv of
+// label-free IonQuant (pipeline mode) or of FragPipe headless (results/msstats.csv) to MSSTATS, the module
+// --mode diann runs; a TMT run stops before any task.
+
+nextflow_workflow {
+
+    name "Test Workflow MSPROTEOMICS_FRAGPIPE - MSstats"
+    script "../fragpipe.nf"
+    workflow "MSPROTEOMICS_FRAGPIPE"
+
+    tag "workflows"
+    tag "msproteomics_fragpipe"
+    tag "msstatslfq"
+
+    // Files staged into the single task of a process in this test run (via the trace file); the stubs run
+    // no tool, so the inputs show what MSstats was given
+    def staged = { String output_dir, String process ->
+        def line = new File("${output_dir}/../meta/trace.csv").readLines().drop(1).find { l -> l.split('\t')[3].endsWith(":${process}") || l.split('\t')[3].contains(":${process} ") }
+        def (prefix, suffix) = line.split('\t')[1].tokenize('/')
+        new File("${output_dir}/../work", prefix).listFiles().find { d -> d.name.startsWith(suffix) }.list().findAll { name -> !name.startsWith('.') }.sort()
+    }
+    def succeeded = { trace -> trace.succeeded()*.name.collect { name -> name.replaceAll(/ \(.*\)$/, '') }.unique().sort() }
+
+    test("msstats - pipeline mode LFQ runs MSstats on IonQuant's msstats.csv") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            params {
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/samplesheet.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+                input             = ss.toString()
+                database          = "${fixtures}/test.fasta"
+                fragpipe_workflow = "${fixtures}/fragpipe_workflows/LFQ-MBR.workflow"
+                fragpipe_mode     = 'pipeline'
+                fragpipe_msstats  = true
+                outdir            = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert succeeded(workflow.trace).contains('MSPROTEOMICS_FRAGPIPE:MSSTATS') : succeeded(workflow.trace) },
+                { assert staged(outputDir, 'MSSTATS') == ['msstats.csv', 'msstats.log', 'msstats_results.csv', 'versions.yml'] : staged(outputDir, 'MSSTATS') },
+                { assert new File("${outputDir}/msstats").list().sort() == ['msstats.log', 'msstats_results.csv'] }
+            )
+        }
+    }
+
+    test("msstats - headless mode LFQ runs MSstats on FragPipe's results/msstats.csv") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            params {
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/samplesheet.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+                input             = ss.toString()
+                database          = "${fixtures}/test.fasta"
+                fragpipe_workflow = "${fixtures}/fragpipe_workflows/LFQ-MBR.workflow"
+                fragpipe_mode     = 'headless'
+                fragpipe_msstats  = true
+                outdir            = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert staged(outputDir, 'MSSTATS').contains('msstats.csv') : staged(outputDir, 'MSSTATS') },
+                { assert new File("${outputDir}/msstats").list().sort() == ['msstats.log', 'msstats_results.csv'] }
+            )
+        }
+    }
+
+    test("msstats - off by default in FragPipe mode") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            params {
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/samplesheet.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${fixtures}/samplesheets/dda_experiment_bioreplicate.csv").text.replace('${FIXTURES}', fixtures)
+                input             = ss.toString()
+                database          = "${fixtures}/test.fasta"
+                fragpipe_workflow = "${fixtures}/fragpipe_workflows/LFQ-MBR.workflow"
+                fragpipe_mode     = 'pipeline'
+                outdir            = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert succeeded(workflow.trace).any { name -> name.endsWith(':IONQUANT') } : succeeded(workflow.trace) },
+                { assert !succeeded(workflow.trace).any { name -> name.endsWith(':MSSTATS') } },
+                { assert !new File("${outputDir}/msstats").exists() }
+            )
+        }
+    }
+
+    test("msstats - a TMT run with --fragpipe_msstats fails before any task") {
+        options "-stub"
+        tag "stub"
+
+        when {
+            params {
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/samplesheet.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("${fixtures}/samplesheets/tmt6_two_plex.csv").text.replace('${FIXTURES}', fixtures)
+                input             = ss.toString()
+                database          = "${fixtures}/test.fasta"
+                fragpipe_workflow = "${baseDir}/assets/TMT6.workflow"
+                tmt_mode          = 'quant'
+                fragpipe_mode     = 'pipeline'
+                fragpipe_msstats  = true
+                outdir            = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert workflow.trace.tasks().size() == 0 },
+                // Nextflow 26.11.0-edge writes the error() message to stderr only, older releases also to stdout
+                { assert (workflow.stdout + workflow.stderr).any { line -> line.contains('--fragpipe_msstats runs MSstats on label-free IonQuant results; this run is TMT (tmtintegrator.run-tmtintegrator=true)') } : (workflow.stdout + workflow.stderr) }
+            )
+        }
+    }
+}

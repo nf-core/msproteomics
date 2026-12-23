@@ -376,6 +376,14 @@ In pipeline mode these are the tables after the last IonQuant pass, or each grou
 Percolator's `*_psms.tsv`, which a group directory keeps with `percolator.keep-tsv-files=true`, are not read: the plugin's table search is set to `psm.tsv`, `ion.tsv` and `combined_{protein,peptide,ion}.tsv`, and the task fails when pmultiqc reports a plugin error or finds nothing to report.
 `--contaminant_string` (default `CONT`) marks contaminant proteins in both modes, matched anywhere in the protein name (the FragPipe plugin ignores case); `--skip_table_plots`, `--pmultiqc_idxml_skip` and `--quantification_method` apply to DIA mode only, as the FragPipe plugin reads none of them.
 
+**Statistics (MSstats)** — `--fragpipe_msstats` reads the label-free IonQuant table `msstats.csv` in either FragPipe mode.
+The workflow also accepts `MSstats.csv`. It requires exactly one of these files in the results root when enabled. It ignores tables in subdirectories and PTM-specific files.
+It is the MSstats step of `--mode diann` (`MSSTATSLFQ`, `bin/msstats_plfq.R`) with the same options (`--contrasts`, `--ref_condition`, `--msstats_threshold`, `--msstats_remove_one_feat_prot`, `--msstatslfq_*`), and its results go to `<outdir>/msstats` ([output](output.md#msstats)).
+Specify the experimental design in the samplesheet using `experiment` and `bioreplicate`. MSstats uses the `Condition` and `BioReplicate` values that FragPipe writes to `msstats.csv`. For `--contrasts` and `--ref_condition`, use the FragPipe condition names shown in `msstats/msstats.log`.
+If `msstats.csv` gives two conditions the same BioReplicate, MSstats fits a repeated-measures design, as for `bioreplicate` in `--mode diann`.
+A TMT run, the TMT label check and a workflow without `ionquant.run-ionquant=true` stop before any task.
+MSstats writes a protein abundance table for at least two runs, including single-condition experiments. Group comparisons require at least two conditions.
+
 ## qpx export (AnnData / MuData)
 
 Every DIA-NN, FragPipe label-free (IonQuant) and TMT-Integrator run also writes its results as `.h5mu` (MuData), `.h5ad` (AnnData) and, for DIA-NN and FragPipe LFQ, the [QPX](https://github.com/bigbio/qpx) Parquet dataset to `<outdir>/qpx/` ([output docs](output.md#qpx-export)).
@@ -394,19 +402,20 @@ The `test` and `test_dda_lfq` profiles (2 experiments) skip the export; `test_di
 
 ## Key Parameters
 
-| Parameter             | Description                                                | Default                                     |
-| --------------------- | ---------------------------------------------------------- | ------------------------------------------- |
-| `--input`             | Path to CSV samplesheet                                    | Required                                    |
-| `--mode`              | Analysis mode: `diann` or `fragpipe`                       | Required                                    |
-| `--outdir`            | Output directory                                           | Required                                    |
-| `--database`          | FASTA protein database                                     | `--database` or `--proteome` is required    |
-| `--proteome`          | iProteome key ([iProteomes](#iproteomes))                  | None                                        |
-| `--fragpipe_workflow` | FragPipe `.workflow` file (FragPipe mode)                  | Required; none with `--tmt_mode labelcheck` |
-| `--tmt_mode`          | TMT analysis mode: `labelcheck` or `quant` (FragPipe mode) | None                                        |
-| `--fragpipe_mode`     | FragPipe execution mode: `pipeline` or `headless`          | `pipeline`                                  |
-| `--msfragger_search`  | MSFragger search of pipeline mode: `per_file` or `joint`   | `per_file`                                  |
-| `--skip_qpx_export`   | Skip the [qpx export](#qpx-export-anndata--mudata)         | `false`                                     |
-| `--enable_pmultiqc`   | pmultiqc QC report ([QC report](#qc-report-pmultiqc))      | `true`                                      |
+| Parameter             | Description                                                    | Default                                     |
+| --------------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| `--input`             | Path to CSV samplesheet                                        | Required                                    |
+| `--mode`              | Analysis mode: `diann` or `fragpipe`                           | Required                                    |
+| `--outdir`            | Output directory                                               | Required                                    |
+| `--database`          | FASTA protein database                                         | `--database` or `--proteome` is required    |
+| `--proteome`          | iProteome key ([iProteomes](#iproteomes))                      | None                                        |
+| `--fragpipe_workflow` | FragPipe `.workflow` file (FragPipe mode)                      | Required; none with `--tmt_mode labelcheck` |
+| `--tmt_mode`          | TMT analysis mode: `labelcheck` or `quant` (FragPipe mode)     | None                                        |
+| `--fragpipe_mode`     | FragPipe execution mode: `pipeline` or `headless`              | `pipeline`                                  |
+| `--msfragger_search`  | MSFragger search of pipeline mode: `per_file` or `joint`       | `per_file`                                  |
+| `--skip_qpx_export`   | Skip the [qpx export](#qpx-export-anndata--mudata)             | `false`                                     |
+| `--fragpipe_msstats`  | MSstats on label-free IonQuant's `msstats.csv` (FragPipe mode) | `false`                                     |
+| `--enable_pmultiqc`   | pmultiqc QC report ([QC report](#qc-report-pmultiqc))          | `true`                                      |
 
 ## Container Requirements
 

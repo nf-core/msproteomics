@@ -417,7 +417,8 @@
                 "contaminant_pattern": {
                     "type": "string",
                     "default": "contaminant_",
-                    "description": "Pattern to identify contaminant proteins in FASTA database for DIA-NN post-processing.",
+                    "description": "Regular expression for removing contaminant protein groups from IQ quantification in DIA-NN mode.",
+                    "help_text": "IQ checks each semicolon-separated accession in `Protein.Group` with a case-sensitive R regular expression. A match removes the entire group before MaxLFQ. The filtered report in `iq/contaminants_removed_*.tsv` contains the remaining rows. An empty pattern disables this filter. This setting does not affect MSstats or QPX.",
                     "fa_icon": "fas fa-biohazard"
                 }
             }
@@ -620,6 +621,13 @@
                     "description": "Skip post-MSstats analysis (volcano plots, etc.).",
                     "fa_icon": "fas fa-forward"
                 },
+                "fragpipe_msstats": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "In `--mode fragpipe`, run MSstats on the `msstats.csv` that label-free IonQuant writes.",
+                    "help_text": "MSstats summarizes proteins and tests the contrasts of `--contrasts` / `--ref_condition` with the MSstats options of `--mode diann`; results go to `<outdir>/msstats`. Condition and BioReplicate are the ones FragPipe writes in `msstats.csv`, so contrasts name those conditions. A TMT run, the TMT label check, or a workflow without `ionquant.run-ionquant=true` stops before any task.",
+                    "fa_icon": "fas fa-chart-bar"
+                },
                 "msstatslfq_removeFewMeasurements": {
                     "type": "boolean",
                     "default": true,
@@ -631,7 +639,7 @@
                     "type": "string",
                     "default": "top3",
                     "description": "MSstats dataProcess featureSubset: the features summarised per protein (all, top3, topN or highQuality).",
-                    "help_text": "Choose all to use all features. Both top3 and topN select the three features with the highest average log intensity across runs because the pipeline uses the MSstats default of n_top_feature = 3. With highQuality, MSstats flags uninformative features and outliers and retains them for run-level summarization.",
+                    "help_text": "Choose all to use all features. top3 selects the three features with the highest average log intensity across runs, and topN the --msstatslfq_n_top_feature highest (3 by default, the same features as top3). With highQuality, MSstats flags uninformative features and outliers and retains them for run-level summarization.",
                     "enum": ["all", "top3", "topN", "highQuality"],
                     "fa_icon": "fas fa-sort-amount-down",
                     "hidden": true
@@ -642,6 +650,31 @@
                     "description": "MSstats dataProcess summaryMethod: TMP (Tukey's median polish) or linear (linear mixed model).",
                     "enum": ["TMP", "linear"],
                     "fa_icon": "fas fa-sigma",
+                    "hidden": true
+                },
+                "msstatslfq_normalization": {
+                    "type": "string",
+                    "default": "equalizeMedians",
+                    "description": "MSstats dataProcess normalization: equalizeMedians (equalize the run medians of feature log intensities) or none.",
+                    "help_text": "Use none when the input intensities are already normalized across runs. MSstats' quantile normalization is not offered: preprocessCore's threaded normalize.quantiles in the bioconda build of the MSSTATS container's packages stops with 'return code from pthread_create() is 22'.",
+                    "enum": ["equalizeMedians", "none"],
+                    "fa_icon": "fas fa-balance-scale",
+                    "hidden": true
+                },
+                "msstatslfq_mbimpute": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "MSstats dataProcess MBimpute: impute censored (missing) feature intensities with an accelerated failure time model before run-level summarization.",
+                    "help_text": "With false, missing feature intensities stay missing and each run-level summary uses the measured features only; the protein-level table then reports NumImputedFeature 0.",
+                    "fa_icon": "fas fa-fill-drip",
+                    "hidden": true
+                },
+                "msstatslfq_n_top_feature": {
+                    "type": "integer",
+                    "default": 3,
+                    "minimum": 1,
+                    "description": "MSstats dataProcess n_top_feature: the number of features summarized per protein with --msstatslfq_feature_subset_protein topN.",
+                    "fa_icon": "fas fa-list-ol",
                     "hidden": true
                 }
             }

@@ -3,12 +3,15 @@
  *
  * Input:
  *   - msstats_csv_input: MSstats input CSV
+ *   - input_format: openms for DIA-NN, fragpipe for IonQuant
  *   - contrasts / ref_condition: contrasts ('pairwise' or a list) and reference condition
  *   - remove_one_feat_prot / remove_few_measurements / feature_subset_protein / quant_summary_method / threshold: MSstats options
+ *   - normalization / mbimpute / n_top_feature: MSstats dataProcess normalization ('equalizeMedians' or 'none'),
+ *     model-based imputation of censored values, and the feature count of featureSubset 'topN'
  *
  * Output:
  *   - pdf: MSstats plots (optional)
- *   - msstats_csv: result tables
+ *   - msstats_csv: result tables: <input>_comparisons.csv and, with at least 2 runs, <input>_protein_level.csv
  *   - log: msstats.log
  *   - versions: versions.yml (topic: versions)
  */
@@ -30,6 +33,10 @@ process MSSTATSLFQ {
     val feature_subset_protein   // featureSubset ("top3", "all", ...)
     val quant_summary_method     // summaryMethod ("TMP", "linear")
     val threshold                // adjusted p-value threshold
+    val normalization            // dataProcess normalization: "equalizeMedians" or "none"
+    val mbimpute                 // boolean: dataProcess MBimpute
+    val n_top_feature            // dataProcess n_top_feature (featureSubset "topN")
+    val input_format             // openms or fragpipe
 
     output:
     // The generation of the PDFs from MSstats are very unstable, especially with auto-contrasts.
@@ -58,6 +65,10 @@ process MSSTATSLFQ {
         ${quant_summary_method} \\
         ${msstats_csv_input.baseName} \\
         ${threshold} \\
+        ${normalization} \\
+        ${mbimpute} \\
+        ${n_top_feature} \\
+        --input-format=${input_format} \\
         $args \\
         2>&1 | tee msstats.log
 

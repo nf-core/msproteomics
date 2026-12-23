@@ -352,4 +352,139 @@ nextflow_function {
             )
         }
     }
+
+    test("fragpipeMsstats - off unless --fragpipe_msstats, also for TMT") {
+        function "fragpipeMsstats"
+        when {
+            function {
+                """
+                def props = new java.util.Properties()
+                ['ionquant.run-ionquant': 'false', 'tmtintegrator.run-tmtintegrator': 'true'].each { key, value -> props.setProperty(key, value) }
+                input[0] = false
+                input[1] = 'quant'
+                input[2] = props
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == false }
+            )
+        }
+    }
+
+    test("fragpipeMsstats - label-free IonQuant runs MSstats") {
+        function "fragpipeMsstats"
+        when {
+            function {
+                """
+                def props = new java.util.Properties()
+                ['ionquant.run-ionquant': 'true', 'tmtintegrator.run-tmtintegrator': 'false'].each { key, value -> props.setProperty(key, value) }
+                input[0] = true
+                input[1] = null
+                input[2] = props
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == true }
+            )
+        }
+    }
+
+    test("fragpipeMsstats - TMT-Integrator stops the run") {
+        function "fragpipeMsstats"
+        when {
+            function {
+                """
+                def props = new java.util.Properties()
+                ['ionquant.run-ionquant': 'true', 'tmtintegrator.run-tmtintegrator': 'true'].each { key, value -> props.setProperty(key, value) }
+                input[0] = true
+                input[1] = 'quant'
+                input[2] = props
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('--fragpipe_msstats runs MSstats on label-free IonQuant results; this run is TMT (tmtintegrator.run-tmtintegrator=true)') } : (function.stdout + function.stderr).join('\\n') }
+            )
+        }
+    }
+
+    test("fragpipeMsstats - the TMT label check stops the run") {
+        function "fragpipeMsstats"
+        when {
+            function {
+                """
+                def props = new java.util.Properties()
+                ['ionquant.run-ionquant': 'true', 'tmtintegrator.run-tmtintegrator': 'false'].each { key, value -> props.setProperty(key, value) }
+                input[0] = true
+                input[1] = 'labelcheck'
+                input[2] = props
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('this run is TMT (--tmt_mode labelcheck)') } : (function.stdout + function.stderr).join('\\n') }
+            )
+        }
+    }
+
+    test("fragpipeMsstats - a workflow without IonQuant stops the run") {
+        function "fragpipeMsstats"
+        when {
+            function {
+                """
+                def props = new java.util.Properties()
+                ['ionquant.run-ionquant': 'false', 'tmtintegrator.run-tmtintegrator': 'false'].each { key, value -> props.setProperty(key, value) }
+                input[0] = true
+                input[1] = null
+                input[2] = props
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('--fragpipe_msstats needs label-free IonQuant, which writes msstats.csv, but the .workflow file does not set ionquant.run-ionquant=true') } : (function.stdout + function.stderr).join('\\n') }
+            )
+        }
+    }
+
+    test("fragpipeMsstatsFile - accepts the legacy spelling") {
+        function "fragpipeMsstatsFile"
+        when {
+            function {
+                """
+                input[0] = file('/results/MSstats.csv')
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.toString().endsWith('/results/MSstats.csv')
+        }
+    }
+
+    test("fragpipeMsstatsFile - rejects ambiguous IonQuant output") {
+        function "fragpipeMsstatsFile"
+        when {
+            function {
+                """
+                input[0] = [file('/results/MSstats.csv'), file('/results/msstats.csv')]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert (function.stdout + function.stderr).any { line -> line.contains('IonQuant produced both msstats.csv and MSstats.csv') }
+        }
+    }
 }

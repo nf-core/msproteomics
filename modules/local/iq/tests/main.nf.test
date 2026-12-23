@@ -64,6 +64,128 @@ nextflow_process {
         }
     }
 
+    // diann_report_contaminants.tsv: DIA-NN 1.8.1 (docker.io/biocontainers/diann:v1.8.1_cv1, library-free,
+    // --fasta-search --predictor) on the test_dia spectra (dia_cptac_subset.mzML) against human_sp_subset.fasta,
+    // with four identified entries renamed to ">contaminant_sp|P08238|HS90B_HUMAN ...",
+    // ">contaminant_sp|Q12904|AIMP1_HUMAN ...", ">contaminant_P20700 ..." and ">contaminant_P30101 ...".
+    // The rows of those four groups (8) and of six other groups passing Q.Value < 0.01 & PG.Q.Value < 0.05 (13)
+    // are kept. DIA-NN reports the prefix in Protein.Group and Protein.Ids; Genes holds GN= or the first word
+    // of the description ("Heat", "Lamin-B1") and never the prefix.
+    test("iq - contaminant_pattern removes DIA-NN contaminant protein groups") {
+        tag "integration"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/modules/local/iq/tests/diann_report_contaminants.tsv", checkIfExists: true)
+                input[1] = 0.01
+                input[2] = 0.05
+                input[3] = "contaminant_"
+                """
+            }
+        }
+
+        then {
+            def removed = path(process.out.contaminants_removed_report[0]).readLines()
+            def maxlfq = path(process.out.maxlfq[0]).readLines()
+            def task_err = new File(new File(process.out.maxlfq[0].toString()).parentFile, '.command.err').text
+            assertAll (
+                { assert process.success },
+                { assert removed.size() == 14 : removed.size() },
+                { assert !removed.any { line -> line.contains('contaminant_') } },
+                { assert maxlfq[0].split('\t')[0..2] == ['Protein.Group', 'Protein.Names', 'Genes'] },
+                { assert maxlfq.drop(1).collect { line -> line.split('\t')[0] }.toSet() ==
+                    ['P12270', 'O14950;P19105', 'O95817', 'P03952', 'O43852', 'O43491'].toSet() },
+                { assert task_err.contains("IQ: contaminant_pattern 'contaminant_' removes 8 of 21 report rows (4 protein groups)") : task_err }
+            )
+        }
+    }
+
+    // A protein group is a contaminant when any member matches, and the pattern is matched against each
+    // ';'-separated member, so an anchored regex selects accessions that start with the prefix.
+    test("iq - a group with one contaminant member is removed with an anchored pattern") {
+        tag "integration"
+
+        when {
+            process {
+                """
+                def lines = file("\${projectDir}/modules/local/iq/tests/diann_report_contaminants.tsv", checkIfExists: true).readLines()
+                def report_file = file("\${workDir}/diann_report_shared.tsv")
+                report_file.text = lines.collect { line ->
+                    def cols = line.split('\\t', -1)
+                    if (cols[2] == 'O43491') { cols[2] = 'O43491;contaminant_P99999' }
+                    cols.join('\\t')
+                }.join('\\n') + '\\n'
+
+                input[0] = report_file
+                input[1] = 0.01
+                input[2] = 0.05
+                input[3] = "^contaminant_"
+                """
+            }
+        }
+
+        then {
+            def maxlfq = path(process.out.maxlfq[0]).readLines()
+            assertAll (
+                { assert process.success },
+                { assert maxlfq.drop(1).collect { line -> line.split('\t')[0] }.toSet() ==
+                    ['P12270', 'O14950;P19105', 'O95817', 'P03952', 'O43852'].toSet() },
+                { assert !path(process.out.contaminants_removed_report[0]).readLines().any { line -> line.contains('contaminant_') } }
+            )
+        }
+    }
+
+    test("iq - a literal pipe in the pattern selects only prefixed UniProt entries") {
+        tag "integration"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/modules/local/iq/tests/diann_report_contaminants.tsv", checkIfExists: true)
+                input[1] = 0.01
+                input[2] = 0.05
+                input[3] = '^contaminant_sp\\\\|'
+                """
+            }
+        }
+
+        then {
+            def groups = path(process.out.maxlfq[0]).readLines().drop(1).collect { line -> line.split('\t')[0] }
+            assertAll (
+                { assert process.success },
+                { assert groups.size() == 8 },
+                { assert groups.findAll { it.startsWith('contaminant_') }.toSet() ==
+                    ['contaminant_P20700', 'contaminant_P30101'].toSet() }
+            )
+        }
+    }
+
+    test("iq - empty contaminant_pattern keeps contaminant groups") {
+        tag "integration"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/modules/local/iq/tests/diann_report_contaminants.tsv", checkIfExists: true)
+                input[1] = 0.01
+                input[2] = 0.05
+                input[3] = ""
+                """
+            }
+        }
+
+        then {
+            def groups = path(process.out.maxlfq[0]).readLines().drop(1).collect { line -> line.split('\t')[0] }
+            assertAll (
+                { assert process.success },
+                { assert process.out.contaminants_removed_report == [] },
+                { assert groups.size() == 10 : groups },
+                { assert groups.count { group -> group.startsWith('contaminant_') } == 4 : groups }
+            )
+        }
+    }
+
     test("iq - report with no rows fails") {
         tag "integration"
 

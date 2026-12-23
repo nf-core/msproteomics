@@ -11,7 +11,7 @@ library(readr)
 report <- file.path("${report_path}")
 q <- as.numeric("${q}")
 pg.q <- as.numeric("${pgq}")
-contaminant_pattern <- "${contaminant_pattern}"
+contaminant_pattern <- ${groovy.json.JsonOutput.toJson(contaminant_pattern)}
 
 SAMPLE_ID <- "Run"
 PRIMARY_ID <- "Protein.Group"
@@ -23,8 +23,16 @@ if (nrow(df) == 0) {
     stop(paste0("ERROR: IQ: DIA-NN report '", report, "' has no rows; DIA-NN identified nothing"))
 }
 if (contaminant_pattern != "") {
-    # Remove contaminant proteins
-    df <- df[!grepl(contaminant_pattern, df\$Genes),]
+    # Match the DIA-NN group used by MaxLFQ. Genes contains annotations, not accessions.
+    # A hit on any member excludes the whole group, even when the first member is unmarked.
+    is_contaminant <- vapply(
+        strsplit(as.character(df\$Protein.Group), ";", fixed = TRUE),
+        function(members) any(grepl(contaminant_pattern, members)),
+        logical(1))
+    message(paste0("IQ: contaminant_pattern '", contaminant_pattern, "' removes ", sum(is_contaminant),
+                   " of ", nrow(df), " report rows (",
+                   length(unique(df\$Protein.Group[is_contaminant])), " protein groups)"))
+    df <- df[!is_contaminant, ]
     report <- paste0("contaminants_removed_", report)
     write_tsv(df, report)
     if (nrow(df) == 0) {
