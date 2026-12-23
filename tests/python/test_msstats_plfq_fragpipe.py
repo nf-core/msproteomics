@@ -110,8 +110,10 @@ mock_converter <- function(source_name) {
 }
 OpenMStoMSstatsFormat <- mock_converter("openms")
 `::` <- function(pkg, name) {
-    stopifnot(identical(substitute(pkg), quote(MSstatsConvert)),
-              identical(substitute(name), quote(FragPipetoMSstatsFormat)))
+    if (!identical(substitute(pkg), quote(MSstatsConvert))) {
+        return(getExportedValue(as.character(substitute(pkg)), as.character(substitute(name))))
+    }
+    stopifnot(identical(substitute(name), quote(FragPipetoMSstatsFormat)))
     mock_converter("fragpipe")
 }
 source(a[1])
@@ -120,14 +122,16 @@ source(a[1])
 
 @unittest.skipUnless(shutil.which("Rscript") or os.environ.get("CI"), "Rscript not installed")
 class TestInputFormat(unittest.TestCase):
-    def dispatch(self, *options):
+    def dispatch(self, *options, design=(("01", "001", "run01"), ("02", "002", "run02")), omit=None):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "msstats.csv"
             with path.open("w", newline="") as handle:
                 writer = csv.writer(handle)
-                writer.writerow(FRAGPIPE_HEADER)
-                for condition, subject in (("01", "001"), ("02", "002")):
-                    writer.writerow(["P", "PEPK", 2, "NA", "NA", "L", condition, subject, f"run{condition}", 1000])
+                fields = [field for field in FRAGPIPE_HEADER if field != omit]
+                writer.writerow(fields)
+                for condition, subject, run in design:
+                    row = ["P", "PEPK", 2, "NA", "NA", "L", condition, subject, run, 1000]
+                    writer.writerow([value for field, value in zip(FRAGPIPE_HEADER, row) if field != omit])
             return subprocess.run(
                 ["Rscript", "--vanilla", "-e", DISPATCH, str(SCRIPT), str(path), "pairwise", "", "true",
                  "false", "top3", "TMP", "result", "0.05", *options],
@@ -146,6 +150,28 @@ class TestInputFormat(unittest.TestCase):
                 result = self.dispatch(*options)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected)
+
+    def test_fragpipe_accepts_paired_subjects_and_distinct_run_ids(self):
+        result = self.dispatch("--input-format=fragpipe", design=(("A", "007", "01"), ("B", "007", "1")))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "fragpipe|A,B|007,007|")
+
+    def test_fragpipe_requires_ionquant_design_before_single_run_check(self):
+        for field in ("Condition", "BioReplicate"):
+            with self.subTest(missing=field):
+                result = self.dispatch("--input-format=fragpipe", omit=field)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"nonempty {field}", result.stderr)
+        for row, field in [((" ", "1", "run"), "Condition"), (("A", "", "run"), "BioReplicate")]:
+            with self.subTest(blank=field):
+                result = self.dispatch("--input-format=fragpipe", design=[row])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"nonempty {field}", result.stderr)
+
+    def test_fragpipe_rejects_conflicting_assignments_for_one_run(self):
+        result = self.dispatch("--input-format=fragpipe", design=(("A", "1", "run"), ("B", "1", "run")))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("conflicting Condition or BioReplicate", result.stderr)
 
     def test_unknown_or_repeated_format_stops(self):
         for options in (["--input-format=other"], ["--input-format=openms", "--input-format=fragpipe"]):
