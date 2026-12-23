@@ -25,12 +25,12 @@ input:
       description: Protein group-level FDR threshold (q-value cutoff)
   - contaminant_pattern:
       type: string
-      description: Regex pattern to identify contaminant proteins (e.g. "Cont_")
+      description: Regex matched against each accession of a DIA-NN Protein.Group (e.g. "contaminant_"); a group with any match is removed, "" removes none
 output:
   contaminants_removed_report:
     - "contaminants_removed_*.tsv":
         type: file
-        description: DIA-NN report with contaminant entries removed
+        description: DIA-NN report without the rows of contaminant protein groups
         pattern: "contaminants_removed_*.tsv"
         ontologies: []
   maxlfq:

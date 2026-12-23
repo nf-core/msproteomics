@@ -4,10 +4,10 @@
  * Input:
  *   - report_path: DIA-NN report.tsv
  *   - q / pgq: precursor and protein-group q-value cut-offs
- *   - contaminant_pattern: protein prefix of contaminants ('' for none)
+ *   - contaminant_pattern: regex matched against each Protein.Group accession ('' for none)
  *
  * Output:
- *   - contaminants_removed_report: the report without contaminant rows (when a pattern is given)
+ *   - contaminants_removed_report: the report without the rows of contaminant protein groups (when a pattern is given)
  *   - maxlfq: maxlfq.tsv
  *   - versions: versions.yml (topic: versions)
  */

@@ -410,7 +410,8 @@
                 "contaminant_pattern": {
                     "type": "string",
                     "default": "contaminant_",
-                    "description": "Pattern to identify contaminant proteins in FASTA database for DIA-NN post-processing.",
+                    "description": "Regular expression for removing contaminant protein groups from IQ quantification in DIA-NN mode.",
+                    "help_text": "IQ checks each semicolon-separated accession in `Protein.Group` with a case-sensitive R regular expression. A match removes the entire group before MaxLFQ. The filtered report in `iq/contaminants_removed_*.tsv` contains the remaining rows. An empty pattern disables this filter. This setting does not affect MSstats or QPX.",
                     "fa_icon": "fas fa-biohazard"
                 }
             }
