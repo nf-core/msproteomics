@@ -195,7 +195,7 @@ In `--mode fragpipe`, `--fragpipe_msstats` reads IonQuant's root-level `msstats.
 
 - `iq/`
   - `maxlfq.tsv`: protein-level MaxLFQ intensities.
-  - `contaminants_removed_*.tsv`: the DIA-NN report without contaminant proteins (when `--contaminant_pattern` is set).
+  - `contaminants_removed_*.tsv`: the DIA-NN report without the rows of contaminant protein groups, those with an accession in `Protein.Group` that matches `--contaminant_pattern` (when it is set). `maxlfq.tsv` is computed from this report.
 
 </details>
 
