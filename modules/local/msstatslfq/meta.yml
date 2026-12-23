@@ -14,8 +14,8 @@ tools:
 input:
   - msstats_csv_input:
       type: file
-      description: MSstats input file with analysis results for statistical downstream analysis in MSstats.
-      pattern: "*.csv"
+      description: Native DIA-NN report, quantms MSstats input or IonQuant export.
+      pattern: "*.{csv,tsv}"
       ontologies: []
   - contrasts:
       type: string
@@ -49,7 +49,15 @@ input:
       description: Number of features retained per protein when feature_subset_protein is topN.
   - input_format:
       type: string
-      description: Use openms for the converted DIA-NN table or fragpipe for label-free IonQuant output.
+      description: diann for corrected fragments, openms for the quantms table or fragpipe for IonQuant.
+  - diann_support:
+      type: file
+      description: Experimental design TSV and conversion helper for native DIA-NN input, otherwise empty.
+      pattern: "{experimental_design.tsv,msstats_diann.R}"
+      ontologies: []
+  - diann_mbr:
+      type: boolean
+      description: Use library q-values for a two-pass DIA-NN analysis.
 output:
   pdf:
     - "*.pdf":

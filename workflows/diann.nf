@@ -125,19 +125,29 @@ workflow MSPROTEOMICS_DIANN {
     }
 
     if (!params.skip_post_msstats) {
+        // Both inputs are single-study tables. Only the native converter needs the design.
+        def native_input = params.diann_msstats_input == 'diann'
+        ch_msstats_table = native_input
+            ? ch_diann_report
+            : DIA_PROTEOMICS_ANALYSIS.out.msstats_in.map { _meta, msstats -> msstats }
+        ch_msstats_support = native_input
+            ? ch_expdesign.map { _meta, design -> [design, file("${projectDir}/bin/msstats_diann.R", checkIfExists: true)] }.first()
+            : []
         MSSTATS(
-            DIA_PROTEOMICS_ANALYSIS.out.msstats_in.map { _meta, msstats -> msstats },
+            ch_msstats_table,
             params.contrasts,
             params.ref_condition ?: '',
-            params.msstats_remove_one_feat_prot,
+            params.msstats_remove_one_feat_prot == null ? true : params.msstats_remove_one_feat_prot,
             params.msstatslfq_removeFewMeasurements,
-            params.msstatslfq_feature_subset_protein,
+            params.msstatslfq_feature_subset_protein ?: (native_input ? 'all' : 'top3'),
             params.msstatslfq_quant_summary_method,
             params.msstats_threshold,
             params.msstatslfq_normalization,
             params.msstatslfq_mbimpute,
             params.msstatslfq_n_top_feature,
-            'openms'
+            native_input ? 'diann' : 'openms',
+            ch_msstats_support,
+            native_input && params.diann_msstats_mbr
         )
     }
 

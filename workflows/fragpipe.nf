@@ -31,7 +31,7 @@ include { TMTANNDATA  } from '../modules/local/tmtanndata/main'
 include { MSSTATSLFQ as MSSTATS } from '../modules/local/msstatslfq/main'
 
 // FragPipe utilities
-include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; fragpipeMsstats; fragpipeMsstatsFile; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; fragpipeExperiment; fragpipeMsstats; fragpipeMsstatsFile; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -76,6 +76,21 @@ workflow MSPROTEOMICS_FRAGPIPE {
     def qpx_export = qpxFragpipeExport(params.skip_qpx_export, params.tmt_mode, workflow_props, spectra_files)
     // MSstats on label-free IonQuant's msstats.csv (--fragpipe_msstats); a TMT run or one without IonQuant stops here
     def run_msstats = fragpipeMsstats(params.fragpipe_msstats, params.tmt_mode, workflow_props)
+    if (run_msstats) {
+        // IonQuant reads both labels from the report folder. Neither sample nor condition supplies a missing value.
+        def experiment_names = [:]
+        spectra_files.each { meta, spectra ->
+            if (!meta.experiment?.trim() || meta.bioreplicate == null) {
+                error("--fragpipe_msstats requires experiment and bioreplicate for every spectra file. Check the samplesheet row for ${spectra.name}.")
+            }
+            // Compare experiment names before adding the replicate suffix, which can hide a shared condition.
+            def name = fragpipeExperiment(meta.experiment)
+            if (experiment_names.containsKey(name) && experiment_names[name] != meta.experiment) {
+                error("--fragpipe_msstats: FragPipe maps both '${experiment_names[name]}' and '${meta.experiment}' to '${name}'. Give the experiments distinct names in the samplesheet.")
+            }
+            experiment_names[name] = meta.experiment
+        }
+    }
     // checks that can stop the run come before the first channel operator (see workflows/diann.nf)
     def db_channels = resolveFragPipeDatabaseChannels(proteome, params)
 
@@ -341,15 +356,17 @@ workflow MSPROTEOMICS_FRAGPIPE {
                 .map { files -> fragpipeMsstatsFile(files) },
             params.contrasts,
             params.ref_condition ?: '',
-            params.msstats_remove_one_feat_prot,
+            params.msstats_remove_one_feat_prot == null ? false : params.msstats_remove_one_feat_prot,
             params.msstatslfq_removeFewMeasurements,
-            params.msstatslfq_feature_subset_protein,
+            params.msstatslfq_feature_subset_protein ?: 'all',
             params.msstatslfq_quant_summary_method,
             params.msstats_threshold,
             params.msstatslfq_normalization,
             params.msstatslfq_mbimpute,
             params.msstatslfq_n_top_feature,
-            'fragpipe'
+            'fragpipe',
+            [],
+            false
         )
     }
     // Proteomics QC report (pmultiqc FragPipe plugin); multiqc_config.yml is staged with the results (ext.args --config)

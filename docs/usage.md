@@ -19,17 +19,17 @@ The pipeline accepts a CSV samplesheet describing your samples and their raw dat
 --input samplesheet.csv
 ```
 
-Only `sample` and `spectra` are required.
+Every samplesheet needs `sample` and `spectra`. With `--fragpipe_msstats`, also supply `experiment` and `bioreplicate` for every spectra file.
 
 | Column                | Description                                                                                                 | Required |
 | --------------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
 | `sample`              | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
 | `spectra`             | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
-| `condition`           | Experimental condition recorded in the samplesheet SDRF, TMT annotation and the MSstats experimental design | No       |
+| `condition`           | Experimental condition used in the samplesheet SDRF, TMT annotation, and the MSstats design for DIA-NN runs | No       |
 | `label`               | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
 | `fraction`            | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
-| `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
-| `bioreplicate`        | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
+| `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | See text |
+| `bioreplicate`        | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | See text |
 | `technical_replicate` | Injection number in the samplesheet SDRF. Supply a positive integer on every row or leave all rows blank.   | No       |
 | `data_type`           | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
 
@@ -37,6 +37,10 @@ DIA-NN and FragPipe use the spectra filename stem as the run ID (`meta.id`) for 
 The pipeline removes the archive suffix, if present, and the data format extension. For example, `run.01.mzML.gz` gives `run.01`.
 Each file needs a unique stem across the samplesheet, even when files are in different directories or have different extensions.
 FragPipe combines the TMT channel rows for a single file into one run.
+
+MSstats receives the input run labels without renumbering. Its converter removes punctuation when matching annotations.
+If two labels such as `a.1` and `a1` would become identical, the step stops and names both runs.
+The workflow restores unambiguous labels before fitting so the protein table retains the input names in `originalRUN`.
 
 For example, if you injected sample `A` twice, you can record both technical replicates explicitly.
 
@@ -194,6 +198,16 @@ nextflow run nf-core/msproteomics \
 
 `--database` or `--proteome` ([iProteomes](#iproteomes)) is required. In FragPipe mode the FASTA is searched as given and must already contain decoys tagged with the workflow `database.decoy-tag`; `--add_philosopher_decoy` / `--add_philosopher_contaminants` adds decoys and contaminants first (FragPipe's "Add decoys", `philosopher database --custom <fasta> [--nodecoys] [--contam --contamprefix]`).
 To use a custom database, provide `--database /path/to/database.fasta`.
+
+#### MSstats input for DIA-NN
+
+By default, MSstats uses [the MSstats team's DIA-NN converter](https://groups.google.com/g/msstats/c/dWY2TqnLEfg) on corrected fragment intensities. Supply the condition for each sample and use consistent biological replicate identifiers for paired observations. See [MSstats inputs and filters](modules/msstatslfq.md#usage).
+
+- `--diann_msstats_input diann` uses the final DIA-NN report and all passing fragments by default. For the two-pass search it filters on library q-values. For non-MBR reports use `--diann_msstats_mbr false`.
+- `--diann_msstats_input quantms` uses the previous precursor analysis with `top3` by default. Choose it for fractionated studies or to reproduce earlier runs.
+- `--skip_post_msstats` skips this analysis. The quantms exports, including mzTab and Triqler, remain available regardless of the MSstats input.
+
+The feature level changes the meaning of `top3` and `topN`. The native route selects fragments per protein and the quantms route selects precursors. Expect possible changes in protein coverage, abundance and differential results when switching. Use separate output directories when comparing analyses.
 
 ### FragPipe Mode (`--mode fragpipe`)
 
@@ -379,8 +393,10 @@ Percolator's `*_psms.tsv`, which a group directory keeps with `percolator.keep-t
 **Statistics (MSstats)** — `--fragpipe_msstats` reads the label-free IonQuant table `msstats.csv` in either FragPipe mode.
 The workflow also accepts `MSstats.csv`. It requires exactly one of these files in the results root when enabled. It ignores tables in subdirectories and PTM-specific files.
 It is the MSstats step of `--mode diann` (`MSSTATSLFQ`, `bin/msstats_plfq.R`) with the same options (`--contrasts`, `--ref_condition`, `--msstats_threshold`, `--msstats_remove_one_feat_prot`, `--msstatslfq_*`), and its results go to `<outdir>/msstats` ([output](output.md#msstats)).
-Specify the experimental design in the samplesheet using `experiment` and `bioreplicate`. MSstats uses the `Condition` and `BioReplicate` values that FragPipe writes to `msstats.csv`. For `--contrasts` and `--ref_condition`, use the FragPipe condition names shown in `msstats/msstats.log`.
-If `msstats.csv` gives two conditions the same BioReplicate, MSstats fits a repeated-measures design, as for `bioreplicate` in `--mode diann`.
+Follow [FragPipe’s sample annotation guide](https://github.com/Nesvilab/FragPipe/blob/gh-pages/docs/tutorial_msstats.md#L23-L36). Set `experiment` to the condition and `bioreplicate` to the subject number for every spectra file. The workflow checks both before starting any task. The samplesheet’s `condition` column cannot substitute for `experiment`.
+Choose experiment names that stay distinct when FragPipe replaces punctuation with underscores. For example, `A-B` and `A_B` both become `A_B`, so the workflow rejects this combination even if the files have different bioreplicates.
+Give independent subjects distinct numbers across all conditions. Reuse a number across conditions for measurements of the same subject in a paired or repeated-measures design.
+MSstats reads `Condition` and `BioReplicate` from IonQuant’s table. Missing values or conflicting assignments within a run stop the MSstats step. For `--contrasts` and `--ref_condition`, use the FragPipe condition names shown in `msstats/msstats.log`.
 A TMT run, the TMT label check and a workflow without `ionquant.run-ionquant=true` stop before any task.
 MSstats writes a protein abundance table for at least two runs, including single-condition experiments. Group comparisons require at least two conditions.
 
